@@ -1,0 +1,21 @@
+# GRID hackathon data is proprietary (see the starter repo's LICENSE.md).
+# Never commit GRID files or anything derived from them that holds their content.
+*.jsonl
+*.jsonl.zst
+*.zst
+/data/
+/derived/
+/local-data/
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.venv/
+__pycache__/
+*.pyc
