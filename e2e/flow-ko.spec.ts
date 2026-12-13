@@ -13,6 +13,8 @@ const tile = (page: Page, champion: string) => page.locator(`.tile[data-champion
 const ours = (page: Page, position: string) => page.locator(`.pick-row[data-side="ours"][data-position="${position}"]`);
 
 test("한국어: 라인 비교에서 밴픽 보드, 리그 참고 장면, 메모까지", async ({ page }) => {
+  // Every champion has a portrait; refuse Pyke's file the way a broken link would, to see the Korean text fallback.
+  await page.route("**/assets/Pyke-*.png", (route) => route.abort());
   await korean(page);
   await expect(page.getByRole("button", { name: "라인 비교" })).toHaveAttribute("aria-current", "page");
   // Champion names are the Korean ones, with a portrait next to them.

@@ -110,12 +110,14 @@ test("lane compare opens first with portraits, both candidates per lane, 8/10 mi
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Who fills the ADC slot?");
 });
 
-test("a champion without a portrait keeps its name, role and text", async ({ page }) => {
+test("a champion whose portrait fails to load keeps its name, role and text", async ({ page }) => {
+  // All 39 champions have a portrait now; refuse Hecarim's file the way a broken link would, and the face falls back to text.
+  await page.route("**/assets/Hecarim-*.png", (route) => route.abort());
   await page.goto("/");
   await openBoard(page, "bot");
   await ours(page, "jungle").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Who fills the Jungle slot?");
-  await tile(page, "Hecarim").click(); // no portrait for Hecarim in the design material
+  await tile(page, "Hecarim").click();
   const row = ours(page, "jungle");
   await expect(row).toContainText("Hecarim");
   await expect(row).toContainText("Jungle");

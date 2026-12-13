@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureGames } from "../data/fixtures/games.ts";
 import { POSITIONS } from "../model/game-record.ts";
 import { CHAMPIONS, championName, findChampion, matchesQuery } from "./catalog.ts";
+import { portraitUrl } from "./portraits.ts";
 
 const portraitDir = path.resolve(import.meta.dirname, "../assets/ddragon/16.20.1/champion");
 const portraitIds = readdirSync(portraitDir).map((file) => file.replace(/\.png$/, ""));
@@ -57,8 +58,27 @@ describe("champion catalog", () => {
     expect(portraitIds.filter((id) => !entries.has(id))).toEqual([]);
   });
 
-  it("leaves exactly these champions of the virtual games without a portrait, so the text-and-role fallback is used for them", () => {
-    const withoutPortrait = used.filter((name) => !portraitIds.includes(findChampion(name)!.id)).sort();
-    expect(withoutPortrait).toEqual(["Aatrox", "Camille", "Fiora", "Hecarim", "Jayce", "Kai'Sa", "Lee Sin", "Ornn", "Pyke", "Syndra"]);
+  it("has a portrait for every champion of the virtual games and for every catalog entry", () => {
+    expect(used.filter((name) => !portraitIds.includes(findChampion(name)!.id))).toEqual([]);
+    expect(CHAMPIONS.filter((entry) => !portraitIds.includes(entry.id)).map((entry) => entry.id)).toEqual([]);
+    for (const entry of CHAMPIONS) expect(portraitUrl(entry.en), entry.id).toBeTruthy();
+  });
+
+  it("gives no portrait to a champion that is not in the catalog, so the text-and-role fallback applies to it", () => {
+    expect(portraitUrl("Unlisted One")).toBeUndefined();
+    expect(findChampion("Unlisted One")).toBeUndefined();
+  });
+
+  it("finds a champion by Riot's numeric key, as a number or as the digits a record may carry", () => {
+    expect(findChampion(266)?.id).toBe("Aatrox");
+    expect(findChampion("145")?.en).toBe("Kai'Sa");
+    expect(findChampion("64")?.id).toBe("LeeSin");
+    expect(findChampion(999999)).toBeUndefined();
+    expect(findChampion("0")).toBeUndefined();
+  });
+
+  it("has a distinct numeric key for every champion", () => {
+    expect(new Set(CHAMPIONS.map((entry) => entry.key)).size).toBe(CHAMPIONS.length);
+    expect(CHAMPIONS.every((entry) => Number.isInteger(entry.key) && entry.key > 0)).toBe(true);
   });
 });
