@@ -130,29 +130,6 @@ test("the offline demo runs from file:// with no network, keeps its own storage,
   await expect(page.getByTestId("demo-note")).toContainText("오프라인 데모");
   await expect(page.getByTestId("memory-only-note")).toHaveCount(0);
 
-  // 7. Korean captures of the demo itself, when a folder is given: the three screens at three widths.
-  if (shotsDir) {
-    mkdirSync(shotsDir, { recursive: true });
-    for (const size of [
-      { width: 1440, height: 900 },
-      { width: 820, height: 1000 },
-      { width: 390, height: 844 },
-    ]) {
-      await page.setViewportSize(size);
-      await page.reload();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("상대 정글러는 어느 라인에 자주 왔나?");
-      const shot = (name: string) =>
-        page.screenshot({ path: path.join(shotsDir, `demo-ko-${name}-${size.width}x${size.height}.png`), fullPage: true });
-      await shot("1-lane-compare");
-      await prepareBoard(page);
-      await shot("2-ban-pick-board");
-      await page.getByTestId("open-scene").click();
-      await page.getByTestId("scene-screen").waitFor();
-      await page.locator('.event[data-time="258"]').click();
-      await shot("3-match-scene");
-    }
-  }
-
   // 8. What the demo did and did not touch.
   const storage = await page.evaluate(() => {
     const entries: Record<string, string | null> = {};
@@ -175,4 +152,35 @@ test("the offline demo runs from file:// with no network, keeps its own storage,
     "every request is the file itself or inline data",
   ).toEqual([]);
   expect(problems, "nothing logged as an error or warning").toEqual([]);
+
+  // 9. Korean captures of the demo itself, when a folder is given: the three screens at three widths. They are taken last, from
+  // a cleared demo storage (the test browser's own), with a Korean memo typed the way the repository's captures do.
+  if (shotsDir) {
+    mkdirSync(shotsDir, { recursive: true });
+    await page.evaluate((key) => window.localStorage.removeItem(key), demoKey);
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 820, height: 1000 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("상대 정글러는 어느 라인에 자주 왔나?");
+      const shot = (name: string) =>
+        page.screenshot({ path: path.join(shotsDir, `demo-ko-${name}-${size.width}x${size.height}.png`), fullPage: true });
+      await shot("1-lane-compare");
+      await prepareBoard(page);
+      await shot("2-ban-pick-board");
+      await page.getByTestId("open-scene").click();
+      await page.getByTestId("scene-screen").waitFor();
+      await page.locator('.event[data-time="258"]').click();
+      const jungler = (await page.locator(".verdict").innerText()).match(/\(([^)]+)\)/)![1];
+      await page.locator("#memo-text").fill(
+        `룰루는 상대 자료가 없어요. 참고 경기에서는 ${jungler}가 3:42에 합류하고 4:18에 다시 합류해요. 3:30 전에 강가 와드를 두고, 이것을 상대 팀의 습관으로 읽지는 않아요.`,
+      );
+      await page.locator(".memo button").click();
+      await page.locator(".memo-item").first().waitFor();
+      await shot("3-match-scene");
+    }
+  }
 });
