@@ -40,11 +40,11 @@ function game(
 }
 
 const C9: [string, string] = ["47351", "Cloud9 Kia"];
-const FQ: [string, string] = ["fq", "FlyQuest"];
-const TL1: [string, string] = ["tl", "Team Liquid Honda"];
-const TL2: [string, string] = ["tl", "Team Liquid"];
-const TL3: [string, string] = ["tl", "Team Liquid Alienware"];
-const KC: [string, string] = ["kc", "Karmine Corp"];
+const FQ: [string, string] = ["fq", "Harbor Hawks"];
+const TL1: [string, string] = ["tl", "Northwind Labs"];
+const TL2: [string, string] = ["tl", "Northwind"];
+const TL3: [string, string] = ["tl", "Northwind Apex"];
+const KC: [string, string] = ["kc", "Delta Drift"];
 const NA = "North America";
 
 describe("patch numbers from a provider feed", () => {
@@ -72,7 +72,7 @@ describe("teams in a real feed", () => {
   it("uses the newest name of a renamed team, whatever the order of the games", () => {
     for (const ordered of [games, [...games].reverse()]) {
       const liquid = listTeams(ordered).find((team) => team.id === "tl");
-      expect(liquid?.name).toBe("Team Liquid Alienware");
+      expect(liquid?.name).toBe("Northwind Apex");
     }
   });
 
@@ -84,15 +84,15 @@ describe("teams in a real feed", () => {
     const teams = listTeams(games);
     expect(teams.find((team) => team.id === "47351")?.own).toBe(true);
     expect(opponentChoices(teams).map((team) => team.name)).toEqual([
-      "FlyQuest",
-      "Karmine Corp",
-      "Team Liquid Alienware",
+      "Delta Drift",
+      "Harbor Hawks",
+      "Northwind Apex",
     ]);
-    // Karmine Corp has the most games here, but the default is the team the own team met most often.
+    // Delta Drift has the most games here, but the default is the team the own team met most often.
     const more = [
       ...games,
       game(9, "16.6", NA, FQ, C9),
-      ...[6, 7, 8].map((n) => game(n, "16.5", "LEC", KC, ["g2", "G2 Esports"])),
+      ...[6, 7, 8].map((n) => game(n, "16.5", "LEC", KC, ["g2", "Lantern Club"])),
     ];
     expect(defaultOpponent(listTeams(more), more)?.id).toBe("fq");
   });
@@ -104,7 +104,7 @@ describe("teams in a real feed", () => {
 
   it("groups the picker by league with the own league first", () => {
     const teams = opponentChoices(listTeams(games));
-    const lec = [...teams, { id: "g2", name: "G2 Esports", league: "LEC", games: 1, own: false }];
+    const lec = [...teams, { id: "g2", name: "Lantern Club", league: "LEC", games: 1, own: false }];
     expect(groupByLeague(lec, NA).map((group) => group.league)).toEqual([NA, "LEC", "LTA Cross-Conference"]);
     expect(groupByLeague(lec, undefined).map((group) => group.league)).toEqual(["LEC", "LTA Cross-Conference", NA]);
   });

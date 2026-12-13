@@ -6,7 +6,7 @@ export const OWN_TEAM_NAME = /^cloud9\b/i;
 
 export interface TeamSummary {
   id: string;
-  /** The team's latest name in the data: teams get renamed ("Team Liquid" became "Team Liquid Alienware"). */
+  /** The team's latest name in the data: teams get renamed ("Northwind" became "Northwind Apex"). */
   name: string;
   league: string;
   /** Finished games of this team in the data. */
