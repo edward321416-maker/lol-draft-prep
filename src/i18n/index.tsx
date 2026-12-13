@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { OFFLINE_DEMO } from "../demo";
 import { en, type Messages } from "./en";
 import { ko } from "./ko";
 
@@ -7,7 +8,8 @@ export type Locale = "en" | "ko";
 /** Add a locale here and in the toggle (components/Masthead.tsx). */
 export const MESSAGES: Record<Locale, Messages> = { en, ko };
 
-const STORAGE_KEY = "cloud9-draft-prep.locale";
+// The offline demo keeps its own choice: on file:// every local page shares one storage, and the demo must not overwrite another one's.
+const STORAGE_KEY = OFFLINE_DEMO ? "cloud9-draft-prep.demo.locale" : "cloud9-draft-prep.locale";
 
 function readStoredLocale(): Locale {
   try {

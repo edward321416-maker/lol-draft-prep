@@ -28,8 +28,11 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Unit tests (Vitest) |
 | `npm run e2e:install` | Installs Chromium for Playwright **inside `node_modules`** (once) |
-| `npm run test:e2e` | The end-to-end flow (Playwright); builds the app and serves it on port 4179 |
-| `npm run screenshots` | Re-creates `docs/screenshots/` from the virtual data |
+| `npm run test:e2e` | The end-to-end flow and the screen checks (row alignment, text size and contrast, no sideways scrolling; English and Korean at 1440, 1280 and 390 px); builds the app and serves it on port 4179 |
+| `npm run screenshots` | Re-creates `docs/screenshots/` (English) and `docs/screenshots/ko/` (Korean) from the virtual data, at 1440×900, 1280×720 and 390×844 |
+| `npm run demo:build -- <file.html>` | Builds the offline demo: one self-contained HTML file with the app and the virtual games (see [Offline demo](#offline-demo)) |
+| `npm run demo:check -- <file.html>` | Scans a demo file: no source map, no outside address or network API, no local path, setting, secret or provider data |
+| `npm run demo:verify` | Builds a demo in a temporary folder, scans it, and opens it from the disk with the network blocked (add `-- --file <demo.html> [--shots <folder>]` to test an existing one and write Korean captures) |
 | `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
 | `npm run design:compare` | Builds the app and measures the three layouts on the virtual games; writes `docs/design-candidates/` |
 | `npm run local:report` | With `DRAFT_PREP_DATA_DIR` set: prints matched / judgeable / involved counts for chosen opponents with the app's default candidates (counts only) |
@@ -38,9 +41,11 @@ npm run dev        # http://localhost:5173
 ## What the screen shows
 
 - **Three lanes side by side.** Top, mid and bot are three equal columns in a fixed order (top and mid 1v1, bot ADC + support 2v2). Each column shows the opponent's usual pick in that lane with its share of their games, the opponent's **jungler pressure** over all its games in the range next to the league's share, and both candidates, so all six can be compared without switching lanes. A one-sentence **edge line** says which candidate the gold lead favours and how much that is worth, or why it says nothing (fewer than five games, the same ADC in both).
-- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes. Each candidate card shows its exact-matchup `n / m` and its **gold lead at 10:00** over the opponent's usual pick. "View games" (or the lane's head) opens that lane's scenes below.
-- **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so.
-- **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game and the game time. Reopening a memo restores them, even after the candidates were changed.
+- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes. Each candidate card says what its count counts, for example "**1 / 3** games · their jungler came" over "Harbor Hawks games with this exact matchup", and "View games" (or the lane's head) opens that lane's scenes below. The rows of the three columns line up: usual pick, pressure, candidate A, candidate B, gold lead, edge line.
+- **Gold lead, a control group.** Under the two cards, a dashed block shows the **gold lead at 10:00** from games by *any* team with that champion pair. That is a different population from the opponent's own games above it, and the block says so ("N games by any team · Harbor League"). When both bot candidates have the same ADC, the block is **one shared ADC row** ("one number for both candidates"), not one number per support. The edge line only compares two leads that come from the same game set, so a lead from the league is never set against one from all leagues.
+- **Folded details.** The 95% intervals (pressure and gold lead) and the 15:00 values are behind one switch under the columns ("Show intervals and 15:00"), for every lane at once.
+- **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so. Two times are on this screen and mean different things: the game list says when the jungler **first got involved** in that game ("Jungler first involved 3:42"), and the badge on the map says which **scene** is open ("Scene 4:18").
+- **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game (with its source: the opponent's own game or a League reference), the patch range, the jungler window and the scene time. Reopening a memo restores all of them, even after the candidates, range or window were changed, and never edits the saved memo.
 
 Positions are drawn for the players named in an event; the others who were observed are dimmed. Some providers track movement only from a given game-clock second on (GRID: about 2:00). Before that second the timeline shows a hatched "no tracked movement" band, a scene inside it is tagged "Single snapshot", and a lane with no event says so on the map instead of drawing nothing. A record can state the second itself with `earlyCoverage.positionsFromSeconds`; without it the app assumes 120 for provider `grid` and 0 for everything else (`src/logic/positions.ts`).
 
@@ -54,7 +59,7 @@ Everything is operable from the keyboard. On narrow screens the lane columns sta
 - **Jungler involved:** a combat event (kill, fight, dive or gank, where a gank is a visit by the jungler) in that lane, inside the window, with the opponent's jungler among the participants. Several events in one game count once. A visit by the opponent's jungler is shown as "Opponent jungler arrives" (a visit by the candidate side's jungler is on the timeline as "Candidate-side jungler arrives" and is not counted); a derived fight and the kills of the same lane and second are shown as one row.
 - **Jungler pressure** (lane card): the same test over all of the opponent's games in the patch range in which that lane is confirmed and can be judged, as `n / N games` with a Wilson 95% interval, next to the same share over every team of the opponent's league in that range. A tag says "above league" or "below league" only when the league's share lies outside the interval; otherwise "in line with league" (the gap may be noise). It does not depend on the candidate. Below five games it is marked "few games", and so is an exact-matchup `n / m` that stands on fewer than five judgeable games.
 - **Usual pick** (candidate panel): the opponent's most played set in that lane over the range, as `X of N games`, and who it is tied with or who comes next. It is usually a plurality, not a majority, and the panel says so.
-- **Gold lead** (candidate card): the mean lead at 10:00 of the candidate over the opponent's usual pick in that lane (ADC against ADC in the bot lane, because four-champion matches are too rare), from the records' `laneLeads`, turned to the candidate's side. The pool is the games with exactly that pair of champions (any team, either side) in the opponent's league and the patch range; with fewer than five games it widens to all leagues and the card says "all leagues". The card shows the mean, a 95% t interval, the number of games and the 15:00 value; a pool of fewer than five games is muted with a "few games" note. Records without `laneLeads` leave the block out.
+- **Gold lead** (control-group block under the cards): the mean lead at 10:00 of the candidate over the opponent's usual pick in that lane (ADC against ADC in the bot lane, because four-champion matches are too rare), from the records' `laneLeads`, turned to the candidate's side. The pool is the games with exactly that pair of champions (any team, either side) in the opponent's league and the patch range; with fewer than five games it widens to all leagues and the card says "all leagues". The block shows the mean and the number of games; the 95% t interval and the 15:00 value open with the details switch. A pool of fewer than five games is muted with a "few games" note. Two candidates' leads are compared in the edge line only when both come from the same pool and each stands on five games or more. Records without `laneLeads` leave the block out.
 - **No fight recorded** and **not enough early data** are different states. A game is *not judgeable* when its early data stops before the end of the window and shows no fight (an observation gap, not a "no"), or when its lane assignment is unclear or a lane swap was seen. The same game can be judgeable in the 8-minute window and not in the 10-minute one. Those games stay in the "matched" number but out of the fraction.
 - **League reference.** If the opponent has no game with the exact matchup, the app looks for other teams' games from the same league (same patch range, same exact matchup) and labels them "League reference" with the two real teams and the patch. The opponent's own count stays at 0. If the league has none either, the screen says so.
 
@@ -112,12 +117,19 @@ src/components/ React components
 src/i18n/       all UI strings (en, ko)
 server/         local-data endpoint for the dev and preview servers
 schema/         JSON Schema and an example record
-e2e/            Playwright flow and the screenshot script
+e2e/            Playwright flow, screen checks, the offline-demo test and the screenshot script
+scripts/        local reports, the offline demo's build, scan and verification
 ```
+
+## Offline demo
+
+`npm run demo:build -- <file.html>` writes **one HTML file** that holds the app and the virtual games. Double-click it: it opens from the disk (`file://`) in a browser with no server, no install and no network. It uses the same code as the app, with three differences: it never asks a server for local data, it keeps memos and the language choice under names of their own (`cloud9-draft-prep.demo.memos.v1`, `cloud9-draft-prep.demo.locale`) so it never reads or changes what the app itself saved, and the footer says it is the offline demo.
+
+`npm run demo:check -- <file.html>` scans the file (no source map, no tag that loads anything, no absolute address except XML names and React's error-help text, no `fetch` or other network API, no local path, setting or secret, no provider data) and `npm run demo:verify` also opens it from the disk with every network request blocked and walks the main flow: candidates, 8 / 10 minutes, League reference, timeline, saving and reopening a memo, Korean, reload, and that a saved value under the app's usual keys is left exactly as it was.
 
 ## Screenshots
 
-Virtual data only. Desktop (1440×900) and mobile (390×844) captures are in [`docs/screenshots/`](docs/screenshots/): the initial view, the League reference state, a timeline scene, a saved memo, and a scene without positions.
+Virtual data only. English captures are in [`docs/screenshots/`](docs/screenshots/) and Korean ones in [`docs/screenshots/ko/`](docs/screenshots/ko/), each at 1440×900, 1280×720 and 390×844: the initial view, the League reference state, a timeline scene, a saved memo, a scene without positions, and the folded details open. The demo memo in the captures is typed by the screenshot script and names the jungler that the League reference game on screen shows; it is never written over a coach's own memos.
 
 ## Built with JetBrains Junie
 

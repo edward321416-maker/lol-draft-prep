@@ -1,3 +1,4 @@
+import { OFFLINE_DEMO } from "../demo.ts";
 import type { GameRecord } from "../model/game-record.ts";
 import { fixtureGames } from "./fixtures/games.ts";
 
@@ -44,6 +45,8 @@ export function createLocalSource(count: number, skipped: number, fetchJson: Fet
  * A static build (no endpoint) also lands on the fixtures.
  */
 export async function chooseSource(fetchJson: Fetch = fetch): Promise<GameSource> {
+  // The offline demo holds its games itself and never asks a server.
+  if (OFFLINE_DEMO) return createFixtureSource();
   try {
     const response = await fetchJson("/api/source");
     if (response.ok) {

@@ -1,6 +1,8 @@
+import { OFFLINE_DEMO } from "../demo.ts";
 import { parseMemos, type DraftMemo } from "./memo.ts";
 
-export const MEMO_STORAGE_KEY = "cloud9-draft-prep.memos.v1";
+/** The offline demo uses its own key, so it never reads, overwrites or deletes the memos the app itself saved. */
+export const MEMO_STORAGE_KEY = OFFLINE_DEMO ? "cloud9-draft-prep.demo.memos.v1" : "cloud9-draft-prep.memos.v1";
 
 /**
  * Memos live in this browser's localStorage. When storage is blocked (private window, policy),

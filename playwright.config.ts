@@ -26,7 +26,7 @@ export default defineConfig({
   projects: [
     {
       name: "e2e",
-      testMatch: "flow.spec.ts",
+      testMatch: ["flow.spec.ts", "screen.spec.ts"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
@@ -35,9 +35,16 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      // The offline demo, opened as a file; run it with `npm run demo:verify` (it builds and checks the file first).
+      name: "demo",
+      testMatch: "offline-demo.spec.ts",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
       name: "screenshots",
       testMatch: "screenshots.spec.ts",
-      use: { ...devices["Desktop Chrome"] },
+      // One zone, so the saved-at time of the demo memo reads the same on every machine.
+      use: { ...devices["Desktop Chrome"], timezoneId: "UTC" },
     },
   ],
 });

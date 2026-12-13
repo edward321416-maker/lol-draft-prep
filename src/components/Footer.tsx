@@ -1,4 +1,5 @@
 import type { GameSource } from "../data/source";
+import { OFFLINE_DEMO } from "../demo";
 import { useI18n } from "../i18n";
 import { RIOT_NOTICE } from "../legal";
 
@@ -8,6 +9,7 @@ export function Footer({ source }: { source: GameSource | null }) {
     <footer className="site-footer">
       <div className="footer-inner">
         {source?.virtual && <p>{t.footer.dataNote}</p>}
+        {OFFLINE_DEMO && <p data-testid="demo-note">{t.footer.demoNote}</p>}
         <p className="riot-notice" lang="en">
           {RIOT_NOTICE}
         </p>
