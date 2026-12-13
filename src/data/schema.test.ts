@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "./fixtures/games";
-import { validateRecord } from "./validate";
+import { fixtureGames } from "./fixtures/games.ts";
+import { validateRecord } from "./validate.ts";
 
 const example = JSON.parse(
   readFileSync(new URL("../../schema/examples/virtual-game.example.json", import.meta.url), "utf8"),
@@ -23,6 +23,12 @@ describe("game record schema", () => {
 
   it("accepts the example record", () => {
     expect(validateRecord(example).errors).toEqual([]);
+  });
+
+  it("accepts an optional tracked-from second in the coverage window", () => {
+    const record = structuredClone(fixtureGames[0]);
+    record.earlyCoverage.positionsFromSeconds = 120;
+    expect(validateRecord(record).errors).toEqual([]);
   });
 
   it("has unique game ids and, per game, unique source ids", () => {
@@ -65,6 +71,7 @@ describe("game record schema", () => {
     ["a position outside the map", (record: any) => (record.earlyEvents[1].positions = { status: "observed", players: [{ side: "blue", position: "top", x: 1.4, y: 0.2 }] })],
     ["an observed position list without players", (record: any) => (record.earlyEvents[1].positions = { status: "observed" })],
     ["a game number of 0", (record: any) => (record.gameNumber = 0)],
+    ["a negative tracked-from second", (record: any) => (record.earlyCoverage.positionsFromSeconds = -5)],
   ])("rejects %s", (_name, change) => {
     const record = mutate(change);
     expect(validateRecord(record).valid).toBe(false);

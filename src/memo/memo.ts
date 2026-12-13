@@ -1,10 +1,10 @@
-import type { SourceKind } from "../data/source";
-import type { JudgedMatch } from "../logic/judge";
-import type { MatchScope } from "../logic/matching";
-import type { PatchRange } from "../logic/patch";
-import type { Scene } from "../logic/scenes";
-import type { GameRecord, Lane, LaneSet, Position } from "../model/game-record";
-import { LANES } from "../model/game-record";
+import type { SourceKind } from "../data/source.ts";
+import type { JudgedMatch } from "../logic/judge.ts";
+import type { MatchScope } from "../logic/matching.ts";
+import type { PatchRange } from "../logic/patch.ts";
+import type { Scene } from "../logic/scenes.ts";
+import type { GameRecord, Lane, LaneSet, Position } from "../model/game-record.ts";
+import { LANES } from "../model/game-record.ts";
 
 /** Everything a memo needs to point back at its evidence, even when the data changes later. */
 export interface MemoEvidence {

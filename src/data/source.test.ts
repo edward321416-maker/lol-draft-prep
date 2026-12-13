@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "./fixtures/games";
-import { chooseSource, createFixtureSource } from "./source";
+import { fixtureGames } from "./fixtures/games.ts";
+import { chooseSource, createFixtureSource } from "./source.ts";
 
 const answer = (body: unknown, ok = true, status = 200) => () =>
   Promise.resolve({ ok, status, json: () => Promise.resolve(body) });

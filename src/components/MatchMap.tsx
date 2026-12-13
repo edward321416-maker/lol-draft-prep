@@ -11,6 +11,8 @@ import {
 
 const WIDTH = 460;
 const HEIGHT = 248;
+/** Room around the sketch so markers near the map edge are not cut off. */
+const MARGIN = 16;
 
 type Point = [number, number];
 
@@ -39,8 +41,8 @@ const LABEL_AT: Record<Lane, Point> = { top: [121, 71], mid: [192, 147], bot: [3
 
 const GRID_PATH = (() => {
   const parts: string[] = [];
-  for (let x = 0; x <= WIDTH; x += 23) parts.push(`M${x} 0V${HEIGHT}`);
-  for (let y = 0; y <= HEIGHT; y += 23) parts.push(`M0 ${y}H${WIDTH}`);
+  for (let x = -MARGIN + 7; x <= WIDTH + MARGIN; x += 23) parts.push(`M${x} ${-MARGIN}V${HEIGHT + MARGIN}`);
+  for (let y = -MARGIN + 7; y <= HEIGHT + MARGIN; y += 23) parts.push(`M${-MARGIN} ${y}H${WIDTH + MARGIN}`);
   return parts.join("");
 })();
 
@@ -56,11 +58,14 @@ export function MatchMap({
   lane,
   scene,
   opponentSide,
+  trackedFrom,
 }: {
   game: GameRecord;
   lane: Lane;
   scene: Scene | null;
   opponentSide: Side;
+  /** Game-clock second from which the feed tracks movement; earlier scenes are a single snapshot. */
+  trackedFrom: number;
 }) {
   const { t } = useI18n();
   const event = scene?.event;
@@ -81,10 +86,15 @@ export function MatchMap({
     }
   }
 
-  const points = players.map(toSketch);
+  // Everyone observed is drawn; only the players named in the event are drawn in full and frame the halo.
+  const inEvent = (player: PlayerPosition) => event?.participants[player.side].includes(player.position) ?? false;
+  const involved = players.filter(inEvent);
+  const focusPlayers = involved.length > 0 ? involved : players;
+  const points = focusPlayers.map(toSketch);
   const center: Point | null = points.length
     ? [points.reduce((sum, p) => sum + p[0], 0) / points.length, points.reduce((sum, p) => sum + p[1], 0) / points.length]
     : null;
+  const ordered = [...players].sort((a, b) => Number(inEvent(a)) - Number(inEvent(b)));
 
   const haloRadius = center
     ? Math.min(90, Math.max(engages ? 40 : 32, Math.max(...points.map((p) => Math.hypot(p[0] - center[0], p[1] - center[1]))) + 14))
@@ -106,8 +116,8 @@ export function MatchMap({
 
   return (
     <div className="map">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={ariaLabel} data-testid="match-map">
-        <rect width={WIDTH} height={HEIGHT} fill="#192d42" />
+      <svg viewBox={`${-MARGIN} ${-MARGIN} ${WIDTH + 2 * MARGIN} ${HEIGHT + 2 * MARGIN}`} role="img" aria-label={ariaLabel} data-testid="match-map">
+        <rect x={-MARGIN} y={-MARGIN} width={WIDTH + 2 * MARGIN} height={HEIGHT + 2 * MARGIN} fill="#192d42" />
         <path d={GRID_PATH} stroke="#24394e" strokeWidth="0.6" fill="none" />
         <path d={smooth(RIVER)} stroke="#2a4866" strokeWidth="39" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <path d={smooth(RIVER)} stroke="#365d79" strokeWidth="1.7" fill="none" strokeLinecap="round" />
@@ -135,13 +145,21 @@ export function MatchMap({
           />
         )}
 
-        {players.map((player) => {
+        {ordered.map((player) => {
           const [x, y] = toSketch(player);
           const theirs = player.side === opponentSide;
           const champion = game.teams[player.side].champions[player.position];
-          const color = theirs ? (player.position === "jungle" && engages ? "#ffcc8e" : "#ffb985") : "#9bcaff";
+          const full = inEvent(player);
+          const color = theirs ? (player.position === "jungle" && engages && full ? "#ffcc8e" : "#ffb985") : "#9bcaff";
           return (
-            <g key={`${player.side}-${player.position}`} transform={`translate(${x} ${y})`} data-side={theirs ? "opponent" : "candidate"} data-position={player.position}>
+            <g
+              key={`${player.side}-${player.position}`}
+              transform={`translate(${x} ${y})${full ? "" : " scale(0.7)"}`}
+              opacity={full ? 1 : 0.55}
+              data-side={theirs ? "opponent" : "candidate"}
+              data-position={player.position}
+              data-in-event={full}
+            >
               <title>{`${theirs ? t.map.key.theirs : t.map.key.ours}: ${champion} (${t.position[player.position]})`}</title>
               <circle r="13" fill="#13263a" />
               <circle r="10" fill={color} />
@@ -163,7 +181,20 @@ export function MatchMap({
         </time>
       )}
       {event && !hasPositions && <p className="map-empty">{t.map.noPosition}</p>}
-      <p className="map-label">{missing.length ? t.map.notObserved(missing.join(", ")) : t.map.label}</p>
+      {!event && (
+        <p className="map-empty">
+          {trackedFrom > 0 ? t.map.noSceneTracked(formatClock(trackedFrom)) : t.map.noScene}
+        </p>
+      )}
+      <p className="map-label">
+        {missing.length
+          ? t.map.notObserved(missing.join(", "))
+          : event && event.t < trackedFrom
+            ? t.map.beforeTracking(formatClock(trackedFrom))
+            : hasPositions && involved.length < players.length
+              ? `${t.map.label} · ${t.map.others}`
+              : t.map.label}
+      </p>
     </div>
   );
 }

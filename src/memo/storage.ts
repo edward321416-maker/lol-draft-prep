@@ -1,4 +1,4 @@
-import { parseMemos, type DraftMemo } from "./memo";
+import { parseMemos, type DraftMemo } from "./memo.ts";
 
 export const MEMO_STORAGE_KEY = "cloud9-draft-prep.memos.v1";
 

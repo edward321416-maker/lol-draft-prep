@@ -5,9 +5,9 @@ import {
   type Lane,
   type LaneSet,
   type Position,
-} from "../model/game-record";
-import { isCompleteSet, sameSet, setKey } from "./matching";
-import { comparePatch, inPatchRange, type PatchRange } from "./patch";
+} from "../model/game-record.ts";
+import { isCompleteSet, sameSet, setKey } from "./matching.ts";
+import { comparePatch, inPatchRange, type PatchRange } from "./patch.ts";
 
 /** Two candidates per lane (slot A and slot B). In the bot lane one position is held fixed. */
 export interface LaneCandidates {
@@ -75,6 +75,30 @@ export function championPool(games: readonly GameRecord[], position: Position): 
     for (const side of SIDES) names.add(game.teams[side].champions[position]);
   }
   return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Champions at a position ordered by how often anyone played them in the range, then the rest of the pool
+ * alphabetically. Used to fill a candidate slot when the opponent's history has too few champions.
+ */
+export function popularChampions(
+  games: readonly GameRecord[],
+  position: Position,
+  range: PatchRange,
+  pool: readonly string[],
+): string[] {
+  const counts = new Map<string, number>();
+  for (const game of games) {
+    if (game.status !== "finished" || !inPatchRange(game.patch, range)) continue;
+    for (const side of SIDES) {
+      const name = game.teams[side].champions[position];
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  const ranked = [...counts.entries()]
+    .sort(([nameA, a], [nameB, b]) => b - a || nameA.localeCompare(nameB))
+    .map(([name]) => name);
+  return [...ranked, ...pool.filter((name) => !counts.has(name))];
 }
 
 function opponentGames(games: readonly GameRecord[], opponentId: string, range: PatchRange) {
@@ -155,18 +179,21 @@ export function suggestCandidates(
     }
   }
   const complete = faced.filter((set) => isCompleteSet(lane, set));
+  // A champion cannot be on both teams in one game, so the opponent's own pick never fills a slot.
+  const taken = new Set(theirs ? Object.values(theirs) : []);
+  const fill = (position: Position) => (pool[position] ?? []).filter((name) => !taken.has(name));
   const ranked = rank(complete, (set) => setKey(lane, set)).map((entry) => entry.item);
 
   if (lane !== "bot") {
     const position = LANE_POSITIONS[lane][0]!;
     const names = rank(complete, (set) => set[position] ?? "").map((entry) => entry.item[position]!);
-    const filler = (pool[position] ?? []).filter((name) => !names.includes(name));
+    const filler = fill(position).filter((name) => !names.includes(name));
     const [a = "", b = ""] = [...names, ...filler];
     return { slots: [{ [position]: a }, { [position]: b }] };
   }
 
-  const adcPool = pool.adc ?? [];
-  const supportPool = pool.support ?? [];
+  const adcPool = fill("adc");
+  const supportPool = fill("support");
   const first = ranked[0];
   const adc = first?.adc ?? adcPool[0] ?? "";
   const supports = rank(

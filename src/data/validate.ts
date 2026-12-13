@@ -1,6 +1,6 @@
 import Ajv2020 from "ajv/dist/2020.js";
 import schema from "../../schema/game-record.schema.json" with { type: "json" };
-import type { GameRecord } from "../model/game-record";
+import type { GameRecord } from "../model/game-record.ts";
 
 /**
  * Validates records against schema/game-record.schema.json.

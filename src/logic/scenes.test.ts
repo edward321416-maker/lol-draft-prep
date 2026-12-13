@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "../data/fixtures/games";
-import { buildScenes, defaultScene, formatClock } from "./scenes";
+import { fixtureGames } from "../data/fixtures/games.ts";
+import { buildScenes, defaultScene, formatClock } from "./scenes.ts";
 
 const game = (id: string) => fixtureGames.find((g) => g.gameId === id)!;
 

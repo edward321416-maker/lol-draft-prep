@@ -110,7 +110,12 @@
       "required": ["fromSeconds", "toSeconds"],
       "properties": {
         "fromSeconds": { "type": "number", "minimum": 0 },
-        "toSeconds": { "type": "number", "minimum": 0 }
+        "toSeconds": { "type": "number", "minimum": 0 },
+        "positionsFromSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional. Game-clock second from which player movement is tracked. Before it, positions exist at most as a single snapshot at an event, and the app says so on the map and the timeline. When missing, the app assumes 0 (120 for provider grid)."
+        }
       },
       "description": "Game-clock window (seconds) the early data really covers. A game whose window stops before 480 s and shows no jungler fight cannot be judged."
     },

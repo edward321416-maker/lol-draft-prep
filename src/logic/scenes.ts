@@ -4,8 +4,8 @@ import {
   type GameRecord,
   type Lane,
   type Side,
-} from "../model/game-record";
-import { isJungleFight } from "./judge";
+} from "../model/game-record.ts";
+import { isJungleFight } from "./judge.ts";
 
 export interface Scene {
   /** Index of the event inside `game.earlyEvents`; stable for a record, so a memo can point at it. */

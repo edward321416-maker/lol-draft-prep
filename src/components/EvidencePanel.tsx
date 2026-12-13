@@ -8,6 +8,7 @@ import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
 import { gameOptionLabel, sceneParticipants, sceneTitle, setLabel, teamsLabel } from "./format";
 import { MatchMap } from "./MatchMap";
+import { positionsTrackedFrom } from "../logic/positions";
 
 const STEP_MS = 1250;
 
@@ -84,6 +85,7 @@ export function EvidencePanel({
 
   const emptyText = view.current.theirs ? t.evidence.emptyNone : t.evidence.emptyNoPick;
   const referenceTeams = row ? teamsLabel(row.game, t.versus) : "";
+  const trackedFrom = row ? positionsTrackedFrom(row.game) : 0;
 
   return (
     <section className="panel evidence" aria-labelledby="evidence-title">
@@ -120,7 +122,13 @@ export function EvidencePanel({
       ) : (
         <>
           <div className="evidence-grid">
-            <MatchMap game={row.game} lane={lane} scene={scene} opponentSide={row.opponentSide} />
+            <MatchMap
+              game={row.game}
+              lane={lane}
+              scene={scene}
+              opponentSide={row.opponentSide}
+              trackedFrom={trackedFrom}
+            />
             <div className="timeline">
               <h3>{setLabel(lane, view.current.ours)} {t.versus} {setLabel(lane, view.current.theirs)}</h3>
               {row.scope === "league" && (
@@ -141,6 +149,11 @@ export function EvidencePanel({
               <p className="verdict" data-state={row.judgement.state}>
                 {verdictText(t, row, lane)}
               </p>
+              {trackedFrom > 0 && (
+                <p className="gap-band" data-testid="position-gap">
+                  {t.timeline.gapBand(formatClock(trackedFrom))}
+                </p>
+              )}
               {scenes.length === 0 ? (
                 <p className="facts">{t.timeline.empty}</p>
               ) : (
@@ -161,8 +174,10 @@ export function EvidencePanel({
                           <strong>
                             {sceneTitle(t, entry)}
                             {entry.engages && <span className="tag">{t.timeline.jungleTag}</span>}
-                            {entry.event.positions.status === "none" && (
+                            {entry.event.positions.status === "none" ? (
                               <span className="tag muted">{t.timeline.noPositionTag}</span>
+                            ) : (
+                              entry.event.t < trackedFrom && <span className="tag muted">{t.timeline.snapshotTag}</span>
                             )}
                           </strong>
                           {names && <small>{names}</small>}

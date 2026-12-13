@@ -5,8 +5,8 @@ import {
   type GameRecord,
   type Lane,
   type Side,
-} from "../model/game-record";
-import type { MatchedGame } from "./matching";
+} from "../model/game-record.ts";
+import type { MatchedGame } from "./matching.ts";
 
 /**
  * involved: the opponent's jungler took part in a combat event in this lane.

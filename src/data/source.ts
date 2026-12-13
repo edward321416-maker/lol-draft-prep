@@ -1,5 +1,5 @@
-import type { GameRecord } from "../model/game-record";
-import { fixtureGames } from "./fixtures/games";
+import type { GameRecord } from "../model/game-record.ts";
+import { fixtureGames } from "./fixtures/games.ts";
 
 export type SourceKind = "fixture" | "local";
 

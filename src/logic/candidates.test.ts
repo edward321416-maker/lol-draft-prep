@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "../data/fixtures/games";
+import { fixtureGames } from "../data/fixtures/games.ts";
 import {
   championPool,
   expectedOpponentSet,
+  popularChampions,
   holdPosition,
   setFixedChampion,
   suggestCandidates,
   swapCandidate,
   type LaneCandidates,
-} from "./candidates";
-import { comparePatch, defaultPatchRange, listPatches, normalizeRange } from "./patch";
-import { defaultOpponent, listTeams } from "./teams";
+} from "./candidates.ts";
+import { comparePatch, defaultPatchRange, listPatches, normalizeRange } from "./patch.ts";
+import { defaultOpponent, listTeams } from "./teams.ts";
 
 const range = { from: "26.18", to: "26.20" };
 
@@ -104,10 +105,38 @@ describe("starting candidates", () => {
     ]);
   });
 
+  it("never fills a slot with the opponent's own pick", () => {
+    const top = suggestCandidates(fixtureGames, "nobody", "top", { top: "Aatrox" }, range, { top: ["Aatrox", "Bard", "Camille"] });
+    expect(top.slots).toEqual([{ top: "Bard" }, { top: "Camille" }]);
+    const bot = suggestCandidates(fixtureGames, "nobody", "bot", { adc: "Jinx", support: "Lulu" }, range, {
+      adc: ["Jinx", "Ashe"],
+      support: ["Lulu", "Bard", "Nami"],
+    });
+    expect(bot.slots).toEqual([
+      { adc: "Ashe", support: "Bard" },
+      { adc: "Ashe", support: "Nami" },
+    ]);
+  });
+
   it("falls back to the champion pool when there is no history", () => {
     const top = suggestCandidates(fixtureGames, "nobody", "top", null, range, pool);
     expect(top.slots[0].top).toBe(pool.top[0]);
     expect(top.slots[1].top).toBe(pool.top[1]);
+  });
+});
+
+describe("popular champions", () => {
+  it("orders by how often they were played in the range, then the rest alphabetically", () => {
+    const pool = championPool(fixtureGames, "support");
+    const popular = popularChampions(fixtureGames, "support", range, pool);
+    expect(popular.slice(0, 2)).toEqual(["Nami", "Braum"]);
+    expect(popular).toHaveLength(pool.length);
+    expect(new Set(popular).size).toBe(pool.length);
+  });
+
+  it("falls back to the alphabetical pool when nothing was played in the range", () => {
+    const pool = championPool(fixtureGames, "top");
+    expect(popularChampions(fixtureGames, "top", { from: "1.0", to: "1.1" }, pool)).toEqual(pool);
   });
 });
 

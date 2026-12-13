@@ -1,8 +1,8 @@
-import type { GameRecord, Lane, LaneSet } from "../model/game-record";
-import { expectedOpponentSet } from "./candidates";
-import { countMatches, judgeMatches, sortEvidence, type JudgedMatch, type LaneCounts } from "./judge";
-import { resolveMatches, type MatchScope } from "./matching";
-import type { PatchRange } from "./patch";
+import type { GameRecord, Lane, LaneSet } from "../model/game-record.ts";
+import { expectedOpponentSet } from "./candidates.ts";
+import { countMatches, judgeMatches, sortEvidence, type JudgedMatch, type LaneCounts } from "./judge.ts";
+import { resolveMatches, type MatchScope } from "./matching.ts";
+import type { PatchRange } from "./patch.ts";
 
 export interface LaneAnalysis {
   lane: Lane;

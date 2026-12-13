@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "../data/fixtures/games";
-import { buildMemo, parseMemos, resolveSceneIndex } from "../memo/memo";
-import { createInitialState, createReducer, type Action, type AppState } from "./app";
-import { deriveView } from "./view";
+import { fixtureGames } from "../data/fixtures/games.ts";
+import { buildMemo, parseMemos, resolveSceneIndex } from "../memo/memo.ts";
+import { createInitialState, createReducer, type Action, type AppState } from "./app.ts";
+import { deriveView } from "./view.ts";
 
 const reduce = createReducer(fixtureGames);
 const run = (state: AppState, ...actions: Action[]) => actions.reduce(reduce, state);

@@ -1,5 +1,6 @@
 import type { Dispatch } from "react";
 import { useI18n } from "../i18n";
+import { groupByLeague } from "../logic/teams";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
 
@@ -22,10 +23,14 @@ export function ConditionsBar({
           value={state.opponentId}
           onChange={(event) => dispatch({ type: "setOpponent", opponentId: event.target.value })}
         >
-          {view.teams.map((team) => (
-            <option key={team.id} value={team.id}>
-              {t.conditions.opponentOption(team.name, team.league)}
-            </option>
+          {groupByLeague(view.teams, view.ownLeague).map((group) => (
+            <optgroup key={group.league} label={group.league}>
+              {group.teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {t.conditions.opponentOption(team.name, team.league)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </div>

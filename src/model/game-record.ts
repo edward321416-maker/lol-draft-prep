@@ -98,6 +98,12 @@ export interface EarlyEvent {
 export interface EarlyCoverage {
   fromSeconds: number;
   toSeconds: number;
+  /**
+   * Optional. Game-clock second from which player movement is tracked; before it, positions exist at most
+   * as a single snapshot at an event. When it is missing, the app assumes 0 for most sources and 120 for
+   * "grid" (see src/logic/positions.ts).
+   */
+  positionsFromSeconds?: number;
 }
 
 export interface SourceIds {

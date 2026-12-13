@@ -1,10 +1,10 @@
-import { analyzeLane, type LaneAnalysis } from "../logic/analysis";
-import type { JudgedMatch } from "../logic/judge";
-import { listPatches } from "../logic/patch";
-import { buildScenes, defaultScene, type Scene } from "../logic/scenes";
-import { listTeams, type TeamSummary } from "../logic/teams";
-import { LANES, type GameRecord, type Lane, type LaneSet } from "../model/game-record";
-import type { AppState } from "./app";
+import { analyzeLane, type LaneAnalysis } from "../logic/analysis.ts";
+import type { JudgedMatch } from "../logic/judge.ts";
+import { listPatches } from "../logic/patch.ts";
+import { buildScenes, defaultScene, type Scene } from "../logic/scenes.ts";
+import { listTeams, opponentChoices, type TeamSummary } from "../logic/teams.ts";
+import { LANES, type GameRecord, type Lane, type LaneSet } from "../model/game-record.ts";
+import type { AppState } from "./app.ts";
 
 export interface EvidenceView {
   /** Games to choose from, best first. */
@@ -17,7 +17,10 @@ export interface EvidenceView {
 }
 
 export interface AppView {
+  /** Everyone the coach can prepare for (the coach's own team is not in the list). */
   teams: TeamSummary[];
+  /** League of the coach's own team, so the picker can list it first. */
+  ownLeague: string | undefined;
   patches: string[];
   opponent: TeamSummary | undefined;
   analyses: Record<Lane, LaneAnalysis>;
@@ -30,8 +33,9 @@ export interface AppView {
 }
 
 export function deriveView(games: readonly GameRecord[], state: AppState): AppView {
-  const teams = listTeams(games);
-  const opponent = teams.find((team) => team.id === state.opponentId);
+  const everyone = listTeams(games);
+  const teams = opponentChoices(everyone);
+  const opponent = everyone.find((team) => team.id === state.opponentId);
   const target = { id: state.opponentId, league: opponent?.league ?? "" };
 
   const analyses = {} as Record<Lane, LaneAnalysis>;
@@ -59,6 +63,7 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
 
   return {
     teams,
+    ownLeague: everyone.find((team) => team.own)?.league,
     patches: listPatches(games),
     opponent,
     analyses,

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fixtureGames } from "../data/fixtures/games";
-import type { GameRecord, LaneSet } from "../model/game-record";
-import { analyzeLane } from "./analysis";
-import { swapCandidate } from "./candidates";
-import { findLeagueReferences, findOpponentMatches, resolveMatches, type MatchQuery } from "./matching";
-import { defaultPatchRange, listPatches } from "./patch";
+import { fixtureGames } from "../data/fixtures/games.ts";
+import type { GameRecord, LaneSet } from "../model/game-record.ts";
+import { analyzeLane } from "./analysis.ts";
+import { swapCandidate } from "./candidates.ts";
+import { findLeagueReferences, findOpponentMatches, resolveMatches, type MatchQuery } from "./matching.ts";
+import { defaultPatchRange, listPatches } from "./patch.ts";
 
 const hawks = { id: "harbor-hawks", league: "Harbor League" };
 const range = defaultPatchRange(listPatches(fixtureGames)); // 26.18 - 26.20

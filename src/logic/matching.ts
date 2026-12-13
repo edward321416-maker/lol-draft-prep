@@ -7,8 +7,8 @@ import {
   type Lane,
   type LaneSet,
   type Side,
-} from "../model/game-record";
-import { inPatchRange, type PatchRange } from "./patch";
+} from "../model/game-record.ts";
+import { inPatchRange, type PatchRange } from "./patch.ts";
 
 export type MatchScope = "opponent" | "league";
 

@@ -1,4 +1,4 @@
-import type { GameRecord } from "../model/game-record";
+import type { GameRecord } from "../model/game-record.ts";
 
 export interface PatchRange {
   from: string;
