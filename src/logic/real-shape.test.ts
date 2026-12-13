@@ -53,10 +53,10 @@ describe("patch numbers from a provider feed", () => {
     expect([...patches].sort(comparePatch)).toEqual(["15.1", "15.9", "15.10", "16.2", "16.9", "16.10", "16.17"]);
   });
 
-  it("lists patches present in the data in that order and defaults to the newest three", () => {
-    const games = ["16.17", "15.10", "15.9", "16.16", "16.2", "15.10"].map((patch, i) => game(i, patch, NA, FQ, KC));
-    expect(listPatches(games)).toEqual(["15.9", "15.10", "16.2", "16.16", "16.17"]);
-    expect(defaultPatchRange(listPatches(games))).toEqual({ from: "16.2", to: "16.17" });
+  it("lists patches present in the data in that order and defaults to the whole newest season", () => {
+    const games = ["16.17", "15.10", "15.9", "16.16", "16.2", "15.10", "16.1"].map((patch, i) => game(i, patch, NA, FQ, KC));
+    expect(listPatches(games)).toEqual(["15.9", "15.10", "16.1", "16.2", "16.16", "16.17"]);
+    expect(defaultPatchRange(listPatches(games))).toEqual({ from: "16.1", to: "16.17" });
   });
 });
 

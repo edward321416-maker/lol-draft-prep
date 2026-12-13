@@ -1,7 +1,8 @@
 import { analyzeLane, type LaneAnalysis } from "../logic/analysis.ts";
 import type { JudgedMatch } from "../logic/judge.ts";
 import { listPatches } from "../logic/patch.ts";
-import { buildScenes, defaultScene, type Scene } from "../logic/scenes.ts";
+import { lanePressure, type LanePressure } from "../logic/pressure.ts";
+import { buildScenes, defaultScene, sceneForEvent, type Scene } from "../logic/scenes.ts";
 import { listTeams, opponentChoices, type TeamSummary } from "../logic/teams.ts";
 import { LANES, type GameRecord, type Lane, type LaneSet } from "../model/game-record.ts";
 import type { AppState } from "./app.ts";
@@ -24,12 +25,27 @@ export interface AppView {
   patches: string[];
   opponent: TeamSummary | undefined;
   analyses: Record<Lane, LaneAnalysis>;
+  /** How often the opponent's jungler came or fought in each lane, over all its games, with the league's share. */
+  pressures: Record<Lane, LanePressure>;
+  /** False when no record carries `laneLeads`: the candidate cards then leave the gold lead out. */
+  hasLeads: boolean;
   /** The champion set of the active candidate in each lane. */
   ours: Record<Lane, LaneSet>;
   current: LaneAnalysis;
   /** Both candidates of the selected lane, for the candidate comparison. */
   candidates: [LaneAnalysis, LaneAnalysis];
   evidence: EvidenceView;
+}
+
+const leadsCache = new WeakMap<readonly GameRecord[], boolean>();
+
+function anyLeads(games: readonly GameRecord[]): boolean {
+  let known = leadsCache.get(games);
+  if (known === undefined) {
+    known = games.some((game) => game.laneLeads !== undefined);
+    leadsCache.set(games, known);
+  }
+  return known;
 }
 
 export function deriveView(games: readonly GameRecord[], state: AppState): AppView {
@@ -39,8 +55,10 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
   const target = { id: state.opponentId, league: opponent?.league ?? "" };
 
   const analyses = {} as Record<Lane, LaneAnalysis>;
+  const pressures = {} as Record<Lane, LanePressure>;
   const ours = {} as Record<Lane, LaneSet>;
   for (const lane of LANES) {
+    pressures[lane] = lanePressure(games, state.opponentId, target.league, lane, state.range);
     const laneState = state.lanes[lane];
     ours[lane] = laneState.slots[laneState.active];
     analyses[lane] = analyzeLane(games, target, lane, ours[lane], state.range);
@@ -56,9 +74,9 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
   const row = chosen ?? rows[0] ?? null;
   const scenes = row ? buildScenes(row.game, state.lane, row.opponentSide) : [];
   const picked =
-    state.evidence.eventIndex === null
-      ? undefined
-      : scenes.find((scene) => scene.eventIndex === state.evidence.eventIndex);
+    row && state.evidence.eventIndex !== null
+      ? sceneForEvent(row.game, scenes, state.evidence.eventIndex)
+      : undefined;
   const scene = picked ?? defaultScene(scenes) ?? null;
 
   return {
@@ -67,6 +85,8 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
     patches: listPatches(games),
     opponent,
     analyses,
+    pressures,
+    hasLeads: anyLeads(games),
     ours,
     current,
     candidates,

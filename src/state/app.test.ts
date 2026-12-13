@@ -12,7 +12,7 @@ function start(): AppState {
 }
 
 describe("initial state", () => {
-  it("starts on the opponent with the most games, the bot lane and the newest three patches", () => {
+  it("starts on the opponent with the most games, the bot lane and the newest season", () => {
     const state = start();
     expect(state.opponentId).toBe("harbor-hawks");
     expect(state.lane).toBe("bot");
@@ -70,7 +70,7 @@ describe("lane and candidate changes", () => {
   });
 
   it("keeps the patch range ordered", () => {
-    const state = run(start(), { type: "setRange", moved: "from", patch: "26.20" }, { type: "setRange", moved: "to", patch: "26.17" });
+    const state = run(start(), { type: "setRange", moved: "from", patch: "26.20" }, { type: "setRange", moved: "to", patch: "25.23" });
     expect(state.range.from <= state.range.to).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import type { GameRecord, Lane, LaneSet } from "../model/game-record.ts";
 import { expectedOpponentSet } from "./candidates.ts";
 import { countMatches, judgeMatches, sortEvidence, type JudgedMatch, type LaneCounts } from "./judge.ts";
+import { laneLead, type LaneLeadResult } from "./laneLead.ts";
 import { resolveMatches, type MatchScope } from "./matching.ts";
 import type { PatchRange } from "./patch.ts";
 
@@ -16,6 +17,8 @@ export interface LaneAnalysis {
   rows: JudgedMatch[];
   /** The opponent's own numbers. All zero unless `scope` is "opponent": references never count here. */
   counts: LaneCounts;
+  /** The candidate's gold lead over the opponent's usual pick; null when there is no pick to compare with. */
+  lead: LaneLeadResult | null;
 }
 
 const NO_COUNTS: LaneCounts = { matched: 0, judgeable: 0, involved: 0, noFight: 0, insufficient: 0 };
@@ -29,7 +32,7 @@ export function analyzeLane(
 ): LaneAnalysis {
   const expected = expectedOpponentSet(games, opponent.id, lane, range);
   const theirs = expected?.set ?? null;
-  if (!theirs) return { lane, ours, theirs, scope: "none", rows: [], counts: NO_COUNTS };
+  if (!theirs) return { lane, ours, theirs, scope: "none", rows: [], counts: NO_COUNTS, lead: null };
 
   const result = resolveMatches(games, {
     opponentId: opponent.id,
@@ -47,5 +50,6 @@ export function analyzeLane(
     scope: result.scope,
     rows,
     counts: result.scope === "opponent" ? countMatches(rows) : NO_COUNTS,
+    lead: laneLead(games, lane, ours, theirs, opponent.league, range),
   };
 }

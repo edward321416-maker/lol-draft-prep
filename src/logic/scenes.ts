@@ -15,21 +15,37 @@ export interface Scene {
   engages: boolean;
 }
 
-/** The lane's events inside the early window, oldest first. Events without a lane are not shown. */
+/**
+ * The lane's events inside the early window, oldest first. Events without a lane are not shown.
+ * A derived `fight` stands for the kills it was built from, so a `kill` in the same lane at the same
+ * second as a fight is left out; the fight keeps the participants.
+ */
 export function buildScenes(
   game: GameRecord,
   lane: Lane,
   opponentSide: Side,
   windowSeconds: number = EARLY_WINDOW_SECONDS,
 ): Scene[] {
-  return game.earlyEvents
+  const inLane = game.earlyEvents
     .map((event, eventIndex) => ({
       eventIndex,
       event,
       engages: isJungleFight(event, lane, opponentSide),
     }))
-    .filter(({ event }) => event.lane === lane && event.t <= windowSeconds)
+    .filter(({ event }) => event.lane === lane && event.t <= windowSeconds);
+  const fightTimes = new Set(inLane.filter(({ event }) => event.type === "fight").map(({ event }) => event.t));
+  return inLane
+    .filter(({ event }) => !(event.type === "kill" && fightTimes.has(event.t)))
     .sort((a, b) => a.event.t - b.event.t || a.eventIndex - b.eventIndex);
+}
+
+/** The scene a stored event index points at, even when that event is shown as part of a fight. */
+export function sceneForEvent(game: GameRecord, scenes: readonly Scene[], eventIndex: number): Scene | undefined {
+  const exact = scenes.find((scene) => scene.eventIndex === eventIndex);
+  if (exact) return exact;
+  const event = game.earlyEvents[eventIndex];
+  if (!event) return undefined;
+  return scenes.find((scene) => scene.event.t === event.t && scene.event.lane === event.lane);
 }
 
 /** The first jungler fight, else the last scene (the end of what is recorded), else nothing. */

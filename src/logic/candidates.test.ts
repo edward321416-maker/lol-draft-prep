@@ -152,12 +152,15 @@ describe("champion pool", () => {
 describe("patches", () => {
   it("orders by number, not by text", () => {
     expect(comparePatch("26.9", "26.10")).toBeLessThan(0);
-    expect(listPatches(fixtureGames)).toEqual(["26.17", "26.18", "26.19", "26.20"]);
+    expect(listPatches(fixtureGames)).toEqual(["25.23", "26.18", "26.19", "26.20"]);
   });
 
-  it("defaults to the newest three patches", () => {
+  it("defaults to every patch of the newest season", () => {
     expect(defaultPatchRange(listPatches(fixtureGames))).toEqual(range);
     expect(defaultPatchRange(["26.1", "26.2"])).toEqual({ from: "26.1", to: "26.2" });
+    expect(defaultPatchRange(["15.9", "15.10", "16.2", "16.4"])).toEqual({ from: "16.2", to: "16.4" });
+    expect(defaultPatchRange(["16.14", "15.3", "16.2", "15.12"])).toEqual({ from: "16.2", to: "16.14" });
+    expect(defaultPatchRange([])).toEqual({ from: "0.0", to: "0.0" });
   });
 
   it("keeps the range ordered when one end is moved past the other", () => {
