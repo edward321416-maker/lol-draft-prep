@@ -76,7 +76,7 @@ function LeadBlock({ analysis, lane, slot }: { analysis: LaneAnalysis; lane: Lan
       <p className="lead-detail">
         {pair} · {pool}
       </p>
-      {laterText && <p className="lead-detail">{copy.at900(laterText)}</p>}
+      {laterText && <p className="lead-detail lead-later">{copy.at900(laterText)}</p>}
     </div>
   );
 }
@@ -185,6 +185,7 @@ export function CandidatePanel({
       <p className="unit">
         <strong>{t.candidates.unit}</strong>
       </p>
+      {view.hasLeads && <p className="unit lead-unit">{t.candidates.lead.unit}</p>}
     </section>
   );
 }

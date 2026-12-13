@@ -88,6 +88,7 @@ export const en = {
       few: "few games",
       none: (pair: string) => `No games with ${pair}`,
       at900: (value: string) => `At 15:00 ${value}`,
+      unit: "Gold lead: the candidate minus the opponent's usual pick (ADC against ADC in the bot lane); plus means the candidate is ahead.",
       title:
         "Mean gold lead of the candidate over the opponent's usual pick (ADC against ADC in the bot lane) at 10:00 of game clock, from games with exactly this pair of champions (any team, either side) in the patch range. The pool is the opponent's league; with fewer than 5 games it widens to all leagues.",
     },
