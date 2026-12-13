@@ -36,8 +36,8 @@ npm run dev        # http://localhost:5173
 
 ## What the screen shows
 
-- **Three lanes side by side.** Top and mid are 1v1, bot is ADC + support 2v2. The strip keeps the same order and height; the selected lane changes, the other two summaries stay.
-- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes.
+- **Three lanes side by side.** Top and mid are 1v1, bot is ADC + support 2v2. The strip keeps the same order and height; the selected lane changes, the other two summaries stay. Each card also shows the opponent's **jungler pressure** over all its games in the range, next to the league's share.
+- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes. Each candidate card shows its **gold lead at 10:00** over the opponent's usual pick.
 - **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so.
 - **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game and the game time. Reopening a memo restores them, even after the candidates were changed.
 
@@ -47,9 +47,11 @@ Everything is operable from the keyboard. On narrow screens the lane summary, th
 
 ## How the numbers work
 
-- The unit is a **finished, valid game**. `2 / 3` means the opponent's jungler took part in that lane's early fights in 2 of the 3 matching games whose early game can be judged. When the matched and judgeable counts differ, both are shown (for example `1 / 2` and "2 of 3 matched games judgeable").
+- The unit is a **finished, valid game**. `2 / 3` means the opponent's jungler came to that lane or fought there in 2 of the 3 matching games whose early game can be judged. When the matched and judgeable counts differ, both are shown (for example `1 / 2` and "2 of 3 matched games judgeable").
 - **Exact matchup:** the same champions in the same positions on both sides (all four positions for the bot lane). Only the selected opponent's own games count.
-- **Jungler involved:** a combat event (kill, fight, dive or gank) in that lane, inside the first 8:00 of game clock, with the opponent's jungler among the participants. Several fights in one game count once.
+- **Jungler involved:** a combat event (kill, fight, dive or gank, where a gank is a visit by the jungler) in that lane, inside the first 8:00 of game clock, with the opponent's jungler among the participants. Several events in one game count once. A visit is shown as "Jungler arrives"; a derived fight and the kills of the same lane and second are shown as one row.
+- **Jungler pressure** (lane card): the same test over all of the opponent's games in the patch range in which that lane is confirmed and can be judged, as `n / N games`, next to the same share over every team of the opponent's league in that range. It does not depend on the candidate. Below five games it is marked "few games".
+- **Gold lead** (candidate card): the mean lead at 10:00 of the candidate over the opponent's usual pick in that lane (ADC against ADC in the bot lane, because four-champion matches are too rare), from the records' `laneLeads`, turned to the candidate's side. The pool is the games with exactly that pair of champions (any team, either side) in the opponent's league and the patch range; with fewer than five games it widens to all leagues and the card says "all leagues". The card shows the mean, a 95% t interval, the number of games and the 15:00 value; a pool of fewer than five games is muted with a "few games" note. Records without `laneLeads` leave the block out.
 - **No fight recorded** and **not enough early data** are different states. A game is *not judgeable* when its early data stops before 8:00 and shows no fight, or when its lane assignment is unclear or a lane swap was seen. Those games stay in the "matched" number but out of the fraction.
 - **League reference.** If the opponent has no game with the exact matchup, the app looks for other teams' games from the same league (same patch range, same exact matchup) and labels them "League reference" with the two real teams and the patch. The opponent's own count stays at 0. If the league has none either, the screen says so.
 
@@ -80,7 +82,7 @@ What the screen does with a real, many-team data set:
 
 - The coach's own team (a name starting with "Cloud9", see `OWN_TEAM_NAME` in `src/logic/teams.ts`) is not offered as an opponent. The first opponent is the team the own team met most often, else the team with the most games.
 - The opponent picker is grouped by league, the own team's league first. A team is its id: a renamed team shows its newest name, and its games keep the name they were played under.
-- Patch numbers are compared as numbers (15.9 comes before 15.10, 15.x before 16.x). The default range is the newest three patches that have games, which can be very few games when a season ends with sparse patches; widen it in the header.
+- Patch numbers are compared as numbers (15.9 comes before 15.10, 15.x before 16.x). The default range is every patch of the newest season in the data (16.x for the 2025-2026 records); change it in the header.
 - Starting candidates are the champions that most often faced the opponent's usual pick in the range, filled up with the most played champions of the range (never the opponent's own pick). They follow the range and the opponent until the coach edits that lane.
 - Many games have no event at all in a lane (early kills are rare). Those games count as "no fight recorded" and the map says that there is nothing to draw.
 
@@ -92,7 +94,7 @@ Derived data must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, `/dat
 
 Defined twice, kept in step by tests: TypeScript types in [`src/model/game-record.ts`](src/model/game-record.ts) and a JSON Schema (draft 2020-12) in [`schema/game-record.schema.json`](schema/game-record.schema.json) that a Python pipeline can validate against. [`schema/examples/virtual-game.example.json`](schema/examples/virtual-game.example.json) is a small invented record.
 
-One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window (with an optional second from which movement is tracked), and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
+One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window (with an optional second from which movement is tracked), an optional `laneLeads` object (10:00 and 15:00 gold and level lead per lane, blue minus red, integers, null for lanes that are not confirmed), and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
 
 ## Project layout
 
