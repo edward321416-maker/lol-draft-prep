@@ -12,7 +12,7 @@ import {
   type Position,
   type Side,
   type Zone,
-} from "../../model/game-record";
+} from "../../model/game-record.ts";
 
 /**
  * Helpers that turn a short description of a virtual game into a full game record.
@@ -85,18 +85,15 @@ export interface GameSpec {
   coverage?: [number, number];
 }
 
-const FOCUS: Record<Lane, [number, number]> = {
-  top: [0.34, 0.81],
-  mid: [0.5, 0.5],
-  bot: [0.66, 0.19],
-};
+/** The sketch map is 460 x 248; these are lane and river focus points on it (pixels, y down). */
+const SKETCH = { width: 460, height: 248 };
+const FOCUS: Record<Lane, [number, number]> = { top: [156, 48], mid: [230, 124], bot: [303, 201] };
+const RIVER: Record<Lane, [number, number]> = { top: [150, 74], mid: [222, 118], bot: [281, 165] };
 
-/** Where the river runs past each lane. */
-const RIVER: Record<Lane, [number, number]> = {
-  top: [0.29, 0.69],
-  mid: [0.47, 0.56],
-  bot: [0.62, 0.31],
-};
+/** Unit step from the blue side towards the red side along each lane. */
+const AXIS: Record<Lane, [number, number]> = { top: [1, 0], mid: [0.7071, -0.7071], bot: [1, 0] };
+/** Where a jungler stands relative to the fight: towards the jungle side of the lane. */
+const JUNGLE_OFFSET: Record<Lane, [number, number]> = { top: [0, 38], mid: [0, -38], bot: [0, -38] };
 
 const SIGN: Record<Side, number> = { blue: -1, red: 1 };
 
@@ -114,29 +111,30 @@ function sideOf(key: TeamKey | undefined, blue: TeamKey): Side {
   return key === blue ? "blue" : "red";
 }
 
-function place(
-  side: Side,
-  position: Position,
-  lane: Lane,
-  zone: Zone,
-  t: number,
-): PlayerPosition {
-  const sign = SIGN[side];
+/** Distance from the focus along the lane axis, in sketch pixels. Supports stand further back. */
+function reach(lane: Lane, position: Position): number {
+  if (lane !== "bot") return 26;
+  return position === "support" ? 56 : 28;
+}
+
+function place(side: Side, position: Position, lane: Lane, zone: Zone, t: number): PlayerPosition {
   const [baseX, baseY] = zone === "river" ? RIVER[lane] : FOCUS[lane];
   // A little deterministic wobble so two events do not draw the same picture.
   const wobble = ((t * 7) % 5) - 2;
-  const lateral = lane === "bot" ? [0.045, -0.01] : lane === "top" ? [0.04, 0.012] : [0.034, 0.034];
-  let dx = sign * lateral[0]! + wobble * 0.003;
-  let dy = sign * lateral[1]! - wobble * 0.002;
-  if (position === "support") {
-    dx += sign * -0.016;
-    dy += 0.032;
-  }
+  let dx: number;
+  let dy: number;
   if (position === "jungle") {
-    dx = wobble * 0.004;
-    dy = zone === "river" ? 0.045 * sign : 0.075;
+    [dx, dy] = JUNGLE_OFFSET[lane];
+    dx += SIGN[side] * 6;
+  } else {
+    const [ax, ay] = AXIS[lane];
+    const distance = SIGN[side] * reach(lane, position);
+    dx = ax * distance;
+    dy = ay * distance;
   }
-  return { side, position, x: clamp(baseX + dx), y: clamp(baseY + dy) };
+  const x = (baseX + dx + wobble) / SKETCH.width;
+  const y = 1 - (baseY + dy - wobble) / SKETCH.height;
+  return { side, position, x: clamp(x), y: clamp(y) };
 }
 
 function laneParticipants(lane: Lane): Position[] {

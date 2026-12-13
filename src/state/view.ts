@@ -24,6 +24,8 @@ export interface AppView {
   /** The champion set of the active candidate in each lane. */
   ours: Record<Lane, LaneSet>;
   current: LaneAnalysis;
+  /** Both candidates of the selected lane, for the candidate comparison. */
+  candidates: [LaneAnalysis, LaneAnalysis];
   evidence: EvidenceView;
 }
 
@@ -41,6 +43,10 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
   }
 
   const current = analyses[state.lane];
+  const currentSlots = state.lanes[state.lane].slots;
+  const candidates = currentSlots.map((slot, index) =>
+    index === state.lanes[state.lane].active ? current : analyzeLane(games, target, state.lane, slot, state.range),
+  ) as [LaneAnalysis, LaneAnalysis];
   const rows = current.rows;
   const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
   const row = chosen ?? rows[0] ?? null;
@@ -58,6 +64,7 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
     analyses,
     ours,
     current,
+    candidates,
     evidence: {
       rows,
       row,

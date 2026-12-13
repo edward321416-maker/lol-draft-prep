@@ -1,5 +1,5 @@
-import type { GameRecord } from "../../model/game-record";
-import { buildGame, D, F, G, K, O, R, S, W, type GameSpec } from "./builder";
+import type { GameRecord } from "../../model/game-record.ts";
+import { buildGame, D, F, G, K, O, R, S, W, type GameSpec } from "./builder.ts";
 
 /**
  * The virtual game set. Teams, leagues and events are invented; only champion names are real.

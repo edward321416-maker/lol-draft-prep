@@ -182,13 +182,16 @@ export function createReducer(games: readonly GameRecord[]) {
         const { memo } = action;
         const game = memo.evidence ? games.find((g) => g.gameId === memo.evidence?.gameId) : undefined;
         const eventIndex = game && memo.evidence ? resolveSceneIndex(game, memo.lane, memo.evidence) : null;
+        // A memo for another opponent starts the other lanes from that opponent's usual candidates.
+        const lanes =
+          memo.opponent.id === state.opponentId ? state.lanes : suggestAll(games, memo.opponent.id, memo.range);
         return {
           opponentId: memo.opponent.id,
           range: memo.range,
           lane: memo.lane,
           lanes: {
-            ...state.lanes,
-            [memo.lane]: applyCandidateSet(state.lanes[memo.lane], memo.lane, memo.ours, memo.fixed),
+            ...lanes,
+            [memo.lane]: applyCandidateSet(lanes[memo.lane], memo.lane, memo.ours, memo.fixed),
           },
           evidence: { gameId: memo.evidence?.gameId ?? null, eventIndex },
         };

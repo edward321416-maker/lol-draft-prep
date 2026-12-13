@@ -8,8 +8,8 @@ export interface GameSource {
   readonly kind: SourceKind;
   /** True when the games are invented (the fixture source). The masthead says so. */
   readonly virtual: boolean;
-  /** Extra detail for the masthead, such as how many records were skipped. */
-  readonly note?: string;
+  /** Local source only: how many records were loaded and how many were left out as invalid. */
+  readonly counts?: { games: number; skipped: number };
   loadGames(): Promise<GameRecord[]>;
 }
 
@@ -29,7 +29,7 @@ export function createLocalSource(count: number, skipped: number, fetchJson: Fet
   return {
     kind: "local",
     virtual: false,
-    note: skipped > 0 ? `${count} games, ${skipped} skipped` : `${count} games`,
+    counts: { games: count, skipped },
     async loadGames() {
       const response = await fetchJson("/api/games");
       if (!response.ok) throw new Error(`Local data endpoint answered ${response.status}`);

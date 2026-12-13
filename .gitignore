@@ -19,6 +19,3 @@ test-results/
 .venv/
 __pycache__/
 *.pyc
-
-# Local environment for the derived-data folder (see .env.example)
-# Playwright browsers live in node_modules (see scripts/install-browser.mjs)

@@ -36,7 +36,7 @@ describe("game sources", () => {
     const source = await chooseSource(fetchJson);
     expect(source.kind).toBe("local");
     expect(source.virtual).toBe(false);
-    expect(source.note).toBe("2 games, 1 skipped");
+    expect(source.counts).toEqual({ games: 2, skipped: 1 });
     expect(await source.loadGames()).toHaveLength(2);
     expect(calls).toEqual(["/api/source", "/api/games"]);
   });

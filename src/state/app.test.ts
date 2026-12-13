@@ -168,6 +168,16 @@ describe("draft memo", () => {
     expect(shuffled.earlyEvents[index!]?.t).toBe(258);
   });
 
+  it("reopening a memo of another opponent brings that opponent back with fresh candidates in the other lanes", () => {
+    const memo = saveMemo(referenceState());
+    const elsewhere = run(start(), { type: "setOpponent", opponentId: "delta-drift" }, { type: "selectLane", lane: "mid" });
+    const state = run(elsewhere, { type: "restoreMemo", memo });
+    expect(state.opponentId).toBe("harbor-hawks");
+    expect(state.lane).toBe("bot");
+    expect(state.lanes.top.slots).toEqual(start().lanes.top.slots);
+    expect(deriveView(fixtureGames, state).evidence.row?.game.gameId).toBe("VG-011");
+  });
+
   it("round-trips through storage text and drops damaged entries", () => {
     const memo = saveMemo(referenceState());
     const raw = JSON.stringify([memo, { id: "broken" }, "text", null]);
