@@ -77,7 +77,7 @@ export const en = {
     order: (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`,
     release: (name: string) => `Release the pick: ${name}`,
     bansTitle: "Banned champions",
-    bansCount: (n: number, max: number) => `${n} / ${max} bans`,
+    bansCount: (n: number, max: number) => `${n}\u00a0/\u00a0${max} bans`,
     banSlotEmpty: (team: string) => `Add a ban for ${team}`,
     banRemove: (name: string) => `Remove the ban: ${name}`,
     banned: "Ban",
@@ -88,7 +88,7 @@ export const en = {
     candidate: (slot: string) => `Candidate ${slot}`,
     previewing: "Previewing",
     previewNote: "Switching candidates only previews. Nothing is confirmed until you press Confirm.",
-    cardOwn: (involved: number, judged: number) => `${involved} / ${judged}`,
+    cardOwn: (involved: number, judged: number) => `${involved}\u00a0/\u00a0${judged}`,
     cardOwnLabel: "games the jungler came",
     cardOwnScope: (n: number) => `Opponent games: ${n}`,
     cardNone: "0 opponent games",
@@ -192,7 +192,7 @@ export const en = {
     pressure: "Jungler pressure",
     pressureInterval: (low: number, high: number) => `95% ${low}–${high}%`,
     pressureVerdict: { above: "above league", below: "below league", inline: "in line with league" },
-    pressureValue: (n: number, total: number) => `${n} / ${total} games`,
+    pressureValue: (n: number, total: number) => `${n}\u00a0/\u00a0${total} games`,
     pressureLeague: (percent: number) => `league ${percent}%`,
     pressureNone: "no games in range",
     pressureFew: "few games",
@@ -260,7 +260,7 @@ export const en = {
     title: "Match scene",
     gameSelect: "Evidence game",
     gameOption: (teams: string, game: number, patch: string, status: string, reference: boolean) =>
-      `${reference ? "League reference · " : ""}${teams} · Game ${game} · ${patch} · ${status}`,
+      `${reference ? "League reference · " : ""}${teams} · Game\u00a0${game} · ${patch} · ${status}`,
     status: {
       fightAt: (clock: string) => `Jungler first involved ${clock}`,
       noFight: "No fight recorded",
@@ -272,15 +272,15 @@ export const en = {
       "No game in the opponent's league has this exact matchup in these patches. Pick another candidate or widen the patch range.",
     emptyNoPick: "There is nothing to compare: the opponent has no finished games in these patches.",
     referenceLabel: "League reference",
-    referenceLine: (teams: string, patch: string) => `League reference · ${teams} · Patch ${patch}`,
-    referenceNote: "Other teams' game. The opponent's own count stays at 0.",
+    referenceLine: (teams: string, patch: string) => `League reference · ${teams} · Patch\u00a0${patch}`,
+    referenceNote: "Other teams' game. The opponent's own count stays at\u00a00.",
     gameFacts: (blue: string, red: string, game: number, patch: string, league: string) =>
-      `${blue} (blue) vs ${red} (red) · Game ${game} · Patch ${patch} · ${league}`,
+      `${blue} (blue) vs ${red} (red) · Game\u00a0${game} · Patch\u00a0${patch} · ${league}`,
     verdict: {
       involved: (champion: string, clocks: string[]) =>
         clocks.length === 1
-          ? `Opponent jungler (${champion}) came to the lane or fought there at ${clocks[0]}.`
-          : `Opponent jungler (${champion}) came to the lane or fought there ${clocks.length} times: ${clocks.join(", ")}.`,
+          ? `Opponent jungler (${champion}) came to the lane or fought there at\u00a0${clocks[0]}.`
+          : `Opponent jungler (${champion}) came to the lane or fought there ${clocks.length} times: ${[...clocks.slice(0, -2), clocks.slice(-2).join(",\u00a0")].join(", ")}.`,
       noFight: (window: string) => `No jungler visit or fight recorded in this lane in the first ${window}.`,
       coverage: (until: string) =>
         `Not enough early data: this game is recorded only up to ${until}, so a missing fight proves nothing.`,
@@ -332,7 +332,7 @@ export const en = {
     previous: "Previous scene",
     next: "Next scene",
     slider: "Scene",
-    position: (clock: string, index: number, total: number) => `${clock} · scene ${index} / ${total}`,
+    position: (clock: string, index: number, total: number) => `${clock} · scene\u00a0${index}\u00a0/\u00a0${total}`,
     valueText: (clock: string, label: string) => `${clock} ${label}`,
   },
 
@@ -351,7 +351,7 @@ export const en = {
     listTitle: "Saved memos",
     listEmpty: "No saved memos yet.",
     evidenceLine: (teams: string, patch: string, game: number, clock: string) =>
-      `${teams} · Patch ${patch} · Game ${game} · scene ${clock}`,
+      `${teams} · Patch\u00a0${patch} · Game\u00a0${game} · scene\u00a0${clock}`,
     noEvidence: "No evidence game",
     reopen: "Reopen",
     remove: "Delete",

@@ -164,7 +164,7 @@ for (const locale of locales) {
       await open(page, locale, size);
       for (const state of ["collapsed", "details open"]) {
         if (state === "details open") await page.locator(".details-toggle").click();
-        const rows = [".lane-head", ".usual", ".lane-pressure", '.candidate[data-slot="0"]', '.candidate[data-slot="1"]', ".lane-leads", ".edge", ".lane-actions"];
+        const rows = [".lane-head", ".lane-actions", ".usual", ".lane-pressure", '.candidate[data-slot="0"]', '.candidate[data-slot="1"]', ".lane-leads", ".edge"];
         // The hold control (bot) and the caption (top, mid) share one row; they are centred in it.
         const centres = await page.locator(".lane-column").evaluateAll((columns) =>
           columns.map((column) => {
@@ -224,7 +224,7 @@ for (const locale of locales) {
   });
 }
 
-test("the lane columns stack on a phone and keep both candidates and the gold lead of each lane in order", async ({ page }) => {
+test("the lane columns stack on a phone: the way into the board first, then both candidates and the gold lead of each lane, in order", async ({ page }) => {
   await open(page, "en", sizes[3]!);
   const lefts = await page.locator(".lane-column").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
   const tops = await page.locator(".lane-column").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
@@ -234,6 +234,6 @@ test("the lane columns stack on a phone and keep both candidates and the gold le
   const order = await page
     .locator(".lane-column")
     .nth(0)
-    .evaluate((column) => ["candidate", "lane-leads", "edge", "lane-actions"].map((name) => column.querySelector(`.${name}`)!.getBoundingClientRect().top));
+    .evaluate((column) => ["lane-actions", "candidate", "lane-leads", "edge"].map((name) => column.querySelector(`.${name}`)!.getBoundingClientRect().top));
   for (let i = 1; i < order.length; i += 1) expect(order[i - 1]!).toBeLessThan(order[i]!);
 });

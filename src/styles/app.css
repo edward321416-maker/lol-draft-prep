@@ -110,13 +110,15 @@ select:hover, .search input:hover { border-color: #3d5268; }
 .source-tag.own { background: #11403d; color: var(--cyan); }
 .source-tag.reference { background: #2f2748; color: var(--lav); }
 
-/* Lane comparison: three equal columns; a subgrid lines their nine rows up */
+/* Lane comparison: three equal columns; a subgrid lines their nine rows up, with the way into the board right under the lane name */
 .lane-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin-bottom: 16px; }
 .lane-column { grid-row: span 9; background: var(--panel); border: 1px solid var(--rim); border-radius: 12px; padding: 16px 16px 16px; min-width: 0; display: grid; grid-template-rows: subgrid; row-gap: 10px; }
 .lane-column.selected { border-color: #3a8f89; }
 .lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .lane-name { font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
 .lane-basis { font-size: 13px; color: var(--dim); text-align: right; }
+.lane-actions { display: flex; flex-wrap: wrap; gap: 8px; align-content: start; }
+.lane-actions button { flex: 1 1 150px; min-width: 0; white-space: nowrap; }
 .scope { color: var(--dim); font-size: 13px; }
 .usual { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--rim); align-self: start; }
 .usual-faces { display: inline-flex; gap: 4px; }
@@ -170,7 +172,6 @@ select:hover, .search input:hover { border-color: #3d5268; }
 .edge { padding: 9px 11px; border-radius: 9px; font-size: 13px; line-height: 1.45; background: #241f38; color: #d9ccff; align-self: stretch; }
 .edge.clear { background: #12392f; color: #9ff0c4; font-weight: 650; }
 .edge.slight { background: #1c3350; color: #b9d6ff; }
-.lane-actions { display: grid; gap: 8px; align-content: end; }
 
 .candidate-notes { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; margin: 0 2px 14px; }
 .notes-text { flex: 1 1 420px; min-width: 0; }

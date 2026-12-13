@@ -34,9 +34,10 @@ export function EdgeLine({ edge, first, second }: { edge: LeadEdge; first: LaneA
 
 /**
  * The lane comparison, where the app opens: the three lanes as equal columns, each with both candidates, so all six can be
- * compared without switching. Every column has the same rows (head, usual pick, pressure, hold or caption, candidate A,
- * candidate B, gold lead, edge line, actions) and the rows line up across the columns. A column's buttons carry its lane and
- * its two candidates to the ban-pick board or to the match scene.
+ * compared without switching. Every column has the same rows (head, actions, usual pick, pressure, hold or caption,
+ * candidate A, candidate B, gold lead, edge line) and the rows line up across the columns. A column's buttons sit right under
+ * its name, so the way into the ban-pick board or the match scene is on the first screen; they carry the lane and its two
+ * candidates along.
  */
 export function LaneColumns({
   view,
@@ -74,6 +75,14 @@ export function LaneColumns({
                   {fixed && heldChampion ? t.candidates.fixedNote(nameOf(heldChampion), t.position[fixed]) : t.screens.lanes.basis}
                 </span>
               </header>
+              <div className="lane-actions">
+                <button type="button" className="primary" onClick={() => dispatch({ type: "openBoard", lane })}>
+                  {t.screens.lanes.reviewDraft(t.lane[lane])}
+                </button>
+                <button type="button" className="secondary" onClick={() => dispatch({ type: "openScene", lane })}>
+                  {t.screens.lanes.openScene(t.lane[lane])}
+                </button>
+              </div>
               <p className="scope usual" data-testid={`usual-pick-${lane}`} data-fact="usual">
                 <span className="usual-faces">
                   {theirPositions.map((position) => (
@@ -116,14 +125,6 @@ export function LaneColumns({
               ) : (
                 <div />
               )}
-              <div className="lane-actions">
-                <button type="button" className="primary" onClick={() => dispatch({ type: "openBoard", lane })}>
-                  {t.screens.lanes.reviewDraft(t.lane[lane])}
-                </button>
-                <button type="button" className="secondary" onClick={() => dispatch({ type: "openScene", lane })}>
-                  {t.screens.lanes.openScene(t.lane[lane])}
-                </button>
-              </div>
             </section>
           );
         })}

@@ -26,7 +26,7 @@ export function usualText(t: Messages, lane: Lane, usual: UsualPick, nameOf?: Na
   const tied = usual.others.filter((other) => other.games === usual.games);
   if (tied.length > 0) return `${head} · ${t.candidates.usualTie(tied.map((other) => name(other.set)).join(", "))}`;
   const next = usual.others[0];
-  return next ? `${head} · ${t.candidates.usualNext(`${name(next.set)} ${next.games}`)}` : head;
+  return next ? `${head} · ${t.candidates.usualNext(`${name(next.set)}\u00a0${next.games}`)}` : head;
 }
 
 /**
