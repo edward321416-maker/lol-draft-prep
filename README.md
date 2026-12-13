@@ -104,6 +104,7 @@ One record is one game: game id and source ids, league, patch, game number in th
 ```
 src/model/      game record types
 src/logic/      pure, unit-tested functions: matching, league reference, judging, counts, candidates, scenes
+.junie/         working rules for JetBrains Junie in this project
 src/data/       data sources (fixtures and local), schema validation, the virtual games
 src/state/      reducer and derived view
 src/memo/       memo model and browser storage
@@ -117,6 +118,13 @@ e2e/            Playwright flow and the screenshot script
 ## Screenshots
 
 Virtual data only. Desktop (1440×900) and mobile (390×844) captures are in [`docs/screenshots/`](docs/screenshots/): the initial view, the League reference state, a timeline scene, a saved memo, and a scene without positions.
+
+## Built with JetBrains Junie
+
+Junie CLI wrote an independent test file for the jungler window ([`src/logic/window.junie.test.ts`](src/logic/window.junie.test.ts)) and did a
+read-only review of the metric logic whose nine findings were fixed and pinned with tests ([`src/logic/review-fixes.test.ts`](src/logic/review-fixes.test.ts)).
+It worked on a copy of the pure logic and the virtual games only. What it was told, what it did, what it found, what was fixed and what the
+records do and do not prove are in [`docs/junie-usage.md`](docs/junie-usage.md); the standing rules for Junie in this project are in [`.junie/guidelines.md`](.junie/guidelines.md).
 
 ## License
 
