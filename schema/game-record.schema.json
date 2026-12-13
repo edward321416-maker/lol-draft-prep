@@ -65,9 +65,43 @@
     "earlyEvents": {
       "type": "array",
       "items": { "$ref": "#/$defs/earlyEvent" }
+    },
+    "laneLeads": {
+      "$ref": "#/$defs/laneLeads",
+      "description": "Optional laning outcome, blue minus red. Without it the app shows no gold lead for the game."
     }
   },
   "$defs": {
+    "leadSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gold", "level"],
+      "properties": {
+        "gold": { "type": "integer", "description": "Total gold earned, blue minus red (the botDuo entry sums ADC and support on each side)." },
+        "level": { "type": "integer", "description": "Champion level, blue minus red (the botDuo entry sums ADC and support on each side)." }
+      }
+    },
+    "leadPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at600", "at900"],
+      "properties": {
+        "at600": { "$ref": "#/$defs/leadSnapshot", "description": "At 10:00 of game clock: the last observation at or before 600 s." },
+        "at900": { "$ref": "#/$defs/leadSnapshot", "description": "At 15:00 of game clock: the last observation at or before 900 s." }
+      }
+    },
+    "laneLeads": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top", "mid", "botAdc", "botDuo"],
+      "properties": {
+        "top": { "anyOf": [{ "$ref": "#/$defs/leadPoint" }, { "type": "null" }] },
+        "mid": { "anyOf": [{ "$ref": "#/$defs/leadPoint" }, { "type": "null" }] },
+        "botAdc": { "anyOf": [{ "$ref": "#/$defs/leadPoint" }, { "type": "null" }], "description": "ADC against ADC." },
+        "botDuo": { "anyOf": [{ "$ref": "#/$defs/leadPoint" }, { "type": "null" }], "description": "ADC plus support against ADC plus support." }
+      },
+      "description": "null unless the lane's laneAssignment is confirmed. Positive means the blue side's laner is ahead."
+    },
     "side": { "enum": ["blue", "red"] },
     "position": { "enum": ["top", "jungle", "mid", "adc", "support"] },
     "lane": { "enum": ["top", "mid", "bot"] },

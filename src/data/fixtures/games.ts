@@ -1,10 +1,10 @@
 import type { GameRecord } from "../../model/game-record.ts";
-import { buildGame, D, F, G, K, O, R, S, W, type GameSpec } from "./builder.ts";
+import { buildGame, D, F, G, K, O, Q, R, S, W, type GameSpec } from "./builder.ts";
 
 /**
  * The virtual game set. Teams, leagues and events are invented; only champion names are real.
  *
- * The scenario the tests and screenshots rely on (default patch range 26.18-26.20, opponent Harbor Hawks,
+ * The scenario the tests and screenshots rely on (default patch range 26.18-26.20, the newest season, opponent Harbor Hawks,
  * who usually play Gnar / Taliyah / Lucian + Nami):
  *   Bot  Ezreal + Braum  2 of 3 games with a Hawks jungler fight (3:42 dive, 4:31 fight, one quiet game).
  *   Bot  Ezreal + Karma  1 of 2 judgeable games (4:18 river fight); a third game is cut off at 3:00.
@@ -81,7 +81,7 @@ const specs: GameSpec[] = [
     lanes: { top: [S(120)], mid: [S(130)], bot: [S(140)] },
   },
   {
-    n: 8, series: 5, game: 1, league: "harbor", patch: "26.17",
+    n: 8, series: 5, game: 1, league: "harbor", patch: "25.23",
     blue: ["HAW", "Gnar/Vi/Taliyah/Lucian/Nami"],
     red: ["LAN", "Renekton/Viego/Ahri/Ezreal/Braum"],
     lanes: {
@@ -115,7 +115,7 @@ const specs: GameSpec[] = [
     lanes: {
       top: [S(120)],
       mid: [S(130)],
-      bot: [S(185), R(205, "LAN"), D(222, "LAN"), F(258, "LAN")],
+      bot: [S(185), R(205, "LAN"), D(222, "LAN"), F(258, "LAN"), Q(258, "LAN")],
     },
   },
   {
@@ -155,8 +155,8 @@ const specs: GameSpec[] = [
     lanes: { top: [S(120)], mid: [S(130)], bot: [S(170), D(215, "COP")] },
   },
   {
-    // The exact matchup, but before the default patch range.
-    n: 17, series: 12, game: 1, league: "harbor", patch: "26.17",
+    // The exact matchup, but from the season before the default patch range.
+    n: 17, series: 12, game: 1, league: "harbor", patch: "25.23",
     blue: ["DEL", "Camille/Sejuani/Ahri/Ezreal/Lulu"],
     red: ["NOR", "Gnar/Lee Sin/Taliyah/Lucian/Nami"],
     lanes: { top: [S(120)], mid: [S(130)], bot: [S(170), D(205, "NOR")] },

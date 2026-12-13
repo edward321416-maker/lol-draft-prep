@@ -20,6 +20,12 @@
   },
   "laneAssignment": { "top": "confirmed", "mid": "confirmed", "bot": "confirmed" },
   "earlyCoverage": { "fromSeconds": 0, "toSeconds": 480 },
+  "laneLeads": {
+    "top": { "at600": { "gold": -120, "level": 0 }, "at900": { "gold": -310, "level": -1 } },
+    "mid": { "at600": { "gold": 60, "level": 0 }, "at900": { "gold": 150, "level": 0 } },
+    "botAdc": { "at600": { "gold": 210, "level": 0 }, "at900": { "gold": 420, "level": 1 } },
+    "botDuo": { "at600": { "gold": 340, "level": 1 }, "at900": { "gold": 590, "level": 1 } }
+  },
   "earlyEvents": [
     {
       "t": 170,

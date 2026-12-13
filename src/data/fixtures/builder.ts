@@ -8,6 +8,8 @@ import {
   type GameStatus,
   type Lane,
   type LaneAssignmentStatus,
+  type LaneLeads,
+  type LeadPoint,
   type PlayerPosition,
   type Position,
   type Side,
@@ -48,6 +50,7 @@ type Kind =
   | "D" // a dive in the lane with a jungler
   | "F" // a fight in the river with a jungler
   | "G" // a gank in the lane
+  | "Q" // a kill in the river (the same second as a fight there, to test that the fight is shown once)
   | "O"; // an objective that belongs to no lane
 
 export interface Ev {
@@ -66,6 +69,7 @@ export const K = (t: number, pos?: Ev["pos"]): Ev => ({ kind: "K", t, pos });
 export const D = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "D", t, jg, pos });
 export const F = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "F", t, jg, pos });
 export const G = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "G", t, jg, pos });
+export const Q = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "Q", t, jg, pos });
 export const O = (t: number): Ev => ({ kind: "O", t });
 
 export interface GameSpec {
@@ -191,6 +195,13 @@ function buildEvent(lane: Lane | null, ev: Ev, blue: TeamKey): EarlyEvent {
       participants.red = [...laners];
       participants[jgSide] = [...laners, "jungle"];
       break;
+    case "Q":
+      type = "kill";
+      zone = "river";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      participants[jgSide] = [...laners, "jungle"];
+      break;
     case "O":
       type = "objective";
       zone = "jungle";
@@ -217,6 +228,61 @@ function buildEvent(lane: Lane | null, ev: Ev, blue: TeamKey): EarlyEvent {
     players.splice(missing >= 0 ? missing : players.length - 1, 1);
   }
   return { t: ev.t, lane, zone, type, participants, positions: { status: "observed", players } };
+}
+
+/** A small deterministic random generator, so the virtual leads never change between runs. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Plausible laning outcome: noise of a few hundred gold, nudged towards the side whose jungler fought in the lane.
+ * Blue minus red. The numbers are invented.
+ */
+function leadPoint(random: () => number, edge: number, scale: number): LeadPoint {
+  const gold600 = Math.round((random() - 0.5) * 2 * 520 * scale + edge);
+  const gold900 = Math.round(gold600 * 1.6 + (random() - 0.5) * 300 * scale);
+  const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+  return {
+    at600: { gold: gold600, level: clamp(Math.round(gold600 / 450), 2) },
+    at900: { gold: gold900, level: clamp(Math.round(gold900 / 500), 3) },
+  };
+}
+
+function buildLaneLeads(spec: GameSpec, lanes: Record<Lane, Ev[]>, blue: TeamKey): LaneLeads {
+  const random = seeded(spec.n * 7919);
+  const confirmed = (lane: Lane) => (spec.assignment?.[lane] ?? "confirmed") === "confirmed";
+  const edge = (lane: Lane) => {
+    let total = 0;
+    for (const ev of lanes[lane]) {
+      if (!ev.jg || !["D", "F", "G", "Q"].includes(ev.kind)) continue;
+      total += ev.jg === blue ? 130 : -130;
+    }
+    return Math.max(-260, Math.min(260, total));
+  };
+  const top = confirmed("top") ? leadPoint(random, edge("top"), 1) : null;
+  const mid = confirmed("mid") ? leadPoint(random, edge("mid"), 0.85) : null;
+  const botAdc = confirmed("bot") ? leadPoint(random, edge("bot"), 1) : null;
+  const botDuo: LeadPoint | null = botAdc
+    ? {
+        at600: {
+          gold: Math.round(botAdc.at600.gold * 1.35 + (random() - 0.5) * 160),
+          level: Math.max(-3, Math.min(3, botAdc.at600.level + Math.round((random() - 0.5) * 2))),
+        },
+        at900: {
+          gold: Math.round(botAdc.at900.gold * 1.35 + (random() - 0.5) * 200),
+          level: Math.max(-4, Math.min(4, botAdc.at900.level + Math.round((random() - 0.5) * 2))),
+        },
+      }
+    : null;
+  return { top, mid, botAdc, botDuo };
 }
 
 export function buildGame(spec: GameSpec): GameRecord {
@@ -253,5 +319,6 @@ export function buildGame(spec: GameSpec): GameRecord {
     },
     earlyCoverage: { fromSeconds: from, toSeconds: to },
     earlyEvents,
+    laneLeads: buildLaneLeads(spec, lanes, blueKey),
   };
 }

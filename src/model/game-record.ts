@@ -115,6 +115,29 @@ export interface SourceIds {
   gameId: string;
 }
 
+/** One lane at one moment: gold (total earned) and champion level, blue side minus red side. */
+export interface LeadSnapshot {
+  gold: number;
+  level: number;
+}
+
+/** The lead at 10:00 and at 15:00 of game clock (the last observation at or before that second). */
+export interface LeadPoint {
+  at600: LeadSnapshot;
+  at900: LeadSnapshot;
+}
+
+/**
+ * Optional laning outcome of the game, blue minus red, whole numbers. Each entry is null unless that lane's
+ * assignment is confirmed. `botAdc` compares the two ADCs; `botDuo` sums ADC and support on each side.
+ */
+export interface LaneLeads {
+  top: LeadPoint | null;
+  mid: LeadPoint | null;
+  botAdc: LeadPoint | null;
+  botDuo: LeadPoint | null;
+}
+
 export interface GameRecord {
   schemaVersion: typeof SCHEMA_VERSION;
   /** Unique inside the data set; used for memos and for reopening a game. */
@@ -130,6 +153,8 @@ export interface GameRecord {
   laneAssignment: Record<Lane, LaneAssignmentStatus>;
   earlyCoverage: EarlyCoverage;
   earlyEvents: EarlyEvent[];
+  /** Optional. Without it the app shows no gold lead for this game. */
+  laneLeads?: LaneLeads;
 }
 
 /** First 8 minutes of game clock. */
