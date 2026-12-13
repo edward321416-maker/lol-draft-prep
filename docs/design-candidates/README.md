@@ -21,28 +21,28 @@ npm run design:compare      # builds the app, serves it on port 4179, writes thi
 4. Show me the scenes of a candidate in another lane.
 5. Write the decision down (the memo).
 
-Questions 1 to 3 need 21 facts: 6 exact-matchup counts, 6 gold leads, 3 pressures, 3 usual picks, 3 edge lines.
+Questions 1 to 3 need 20 facts: 6 exact-matchup counts, 5 gold leads (the bot lane's two candidates share one ADC lead, so it is one fact, not two), 3 pressures, 3 usual picks, 3 edge lines. The 95% intervals and the 15:00 values are folded away behind one switch in all three layouts, so they are not counted among the facts on the first screen.
 
 ## Measured on the virtual games
 
-| Layout | Screen | Facts on the first screen | Clicks to see all 21 facts | Clicks to open top-lane B scenes | Memo from the top | Page height |
+| Layout | Screen | Facts on the first screen | Clicks to see all 20 facts | Clicks to open top-lane B scenes | Memo from the top | Page height |
 | --- | --- | --- | --- | --- | --- | --- |
-| A | 1440x900 | 11 / 21 | 2 | 2 | 987 px | 1278 px |
-| A | 1280x720 | 8 / 21 | 2 | 2 | 1055 px | 1346 px |
-| A | 390x844 | 8 / 21 | 2 | 2 | 1851 px | 2277 px |
-| B | 1440x900 | 21 / 21 | 0 | 1 | 1446 px | 1737 px |
-| B | 1280x720 | 19 / 21 | 0 | 1 | 1391 px | 1682 px |
-| B | 390x844 | 6 / 21 | 0 | 1 | 3042 px | 3469 px |
-| C | 1440x900 | 21 / 21 | 0 | 1 | 1410 px | 1701 px |
-| C | 1280x720 | 19 / 21 | 0 | 1 | 1388 px | 1679 px |
-| C | 390x844 | 7 / 21 | 0 | 1 | 2834 px | 3261 px |
+| A | 1440x900 | 9 / 20 | 2 | 2 | 1173 px | 1475 px |
+| A | 1280x720 | 7 / 20 | 2 | 2 | 1311 px | 1613 px |
+| A | 390x844 | 7 / 20 | 2 | 2 | 2199 px | 2645 px |
+| B | 1440x900 | 19 / 20 | 0 | 1 | 1632 px | 1934 px |
+| B | 1280x720 | 13 / 20 | 0 | 1 | 1710 px | 2011 px |
+| B | 390x844 | 5 / 20 | 0 | 1 | 3415 px | 3861 px |
+| C | 1440x900 | 20 / 20 | 0 | 1 | 1464 px | 1766 px |
+| C | 1280x720 | 15 / 20 | 0 | 1 | 1466 px | 1768 px |
+| C | 390x844 | 6 / 20 | 0 | 1 | 3271 px | 3717 px |
 
 "On the first screen" means fully inside the viewport with no scrolling and no click. The numbers are in `metrics.md` and `metrics.json`.
 
 ## Reading it
 
 - **A** hides two thirds of the candidates behind lane switches: only the selected lane's two candidates are shown, so seeing all six takes two clicks and opening another lane's scenes takes two. It is the shortest page and keeps the memo closest, which is why it stays reachable.
-- **B and C** put all six candidates, all three pressures and all three edge lines on a 1440x900 screen, open another lane's scenes in one click, and tie on the measured numbers. The tie is broken by the rest of the criteria below.
+- **B and C** put all six candidates, all three pressures and all three edge lines on a 1440x900 screen and open another lane's scenes in one click. After the gold lead became one control-group block per lane with its details folded, C shows all 20 facts at 1440x900 and 15 at 1280x720, B 19 and 13. The rest of the criteria below decide between them.
 - Both B and C carry the same honesty safeguards as A: the "few games" tags, the interval on every gold lead, the "above / in line / below league" tag on the pressure, the usual pick with its share, and the footnote that the gold lead is a snapshot at 10:00 and 15:00 that the jungler window does not change.
 
 | Criterion | A | B | C |
@@ -51,12 +51,12 @@ Questions 1 to 3 need 21 facts: 6 exact-matchup counts, 6 gold leads, 3 pressure
 | All six candidates comparable without switching | no | yes | yes |
 | Candidate A and B of one lane next to each other | in the panel | side by side in a row | stacked in a column |
 | Lane facts (usual pick, pressure) and verdict in one place | split between strip and panel | one row | one column |
-| Phone: page length | 2277 px | 3469 px | 3261 px |
+| Phone: page length | 2645 px | 3861 px | 3717 px |
 | Semantics | buttons and a panel | a real table with row headers | labelled sections |
 
 ## Decision
 
-**C is adopted.** It makes the whole draft decision readable on one screen like B, and it is the only one of the two that keeps the owner's approved "three lanes side by side" first screen, with columns of equal height in a fixed order. B's table reads well across lanes but stacks the lanes, and its phone layout is the longest. What C gives up against A: the old strip's one-line matchup per lane (the pair now sits in each candidate's gold-lead line) and a memo that is about 420 px further down on a desktop.
+**C is adopted.** It makes the whole draft decision readable on one screen, slightly more of it than B, and it is the only one of the two that keeps the owner's approved "three lanes side by side" first screen, with columns of equal height in a fixed order. B's table reads well across lanes but stacks the lanes, and its phone layout is the longest. What C gives up against A: the old strip's one-line matchup per lane (the pair now sits in each candidate's gold-lead line) and a memo that is about 300 px further down on a desktop.
 
 ## Limits of this comparison
 

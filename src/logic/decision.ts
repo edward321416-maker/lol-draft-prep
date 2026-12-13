@@ -5,12 +5,14 @@ import { MIN_SAMPLE_GAMES } from "./sample.ts";
  * Which of two candidates the gold lead favours, and how much weight that deserves.
  *  - clear: both leads stand on enough games and their 95% intervals do not overlap.
  *  - slight: one mean is higher, but the intervals overlap (the gap may be noise).
- *  - none: there is nothing to prefer, and `reason` says why.
+ *  - none: there is nothing to prefer, and `reason` says why. Two leads that come from different game sets
+ *    (the opponent's league for one, every league for the other) are not compared: a gap between different
+ *    populations says nothing about the candidates.
  */
 export interface LeadEdge {
   leader: 0 | 1 | null;
   kind: "clear" | "slight" | "none";
-  reason?: "same" | "few" | "missing" | "level";
+  reason?: "same" | "few" | "missing" | "level" | "population";
 }
 
 export function leadEdge(a: LaneLeadResult | null, b: LaneLeadResult | null): LeadEdge {
@@ -24,6 +26,7 @@ export function leadEdge(a: LaneLeadResult | null, b: LaneLeadResult | null): Le
   if (first.n < MIN_SAMPLE_GAMES || second.n < MIN_SAMPLE_GAMES) {
     return { leader: null, kind: "none", reason: "few" };
   }
+  if (a.pool !== b.pool) return { leader: null, kind: "none", reason: "population" };
   if (first.mean === second.mean) return { leader: null, kind: "none", reason: "level" };
   const leader = first.mean > second.mean ? 0 : 1;
   const ahead = leader === 0 ? first : second;

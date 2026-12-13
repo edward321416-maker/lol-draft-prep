@@ -84,11 +84,15 @@ export const en = {
     games: (n: number) => (n === 1 ? "game" : "games"),
     viewGames: "View games",
     selected: "Selected",
-    noMatch: "0 games with this matchup",
+    countLabel: "their jungler came",
+    countScope: (team: string) => `${team} games with this exact matchup`,
+    judgeableShort: (judgeable: number, matched: number) => `${judgeable} of ${matched} judgeable`,
+    compare: (lane: string) => `Compare two ${lane} champions`,
+    noMatch: "0 own games with this matchup",
     judgeableOfMatched: (judgeable: number, matched: number) =>
       `${judgeable} of ${matched} matched games judgeable`,
     allUnjudgeable: (matched: number) => `Not enough early data in ${matched} ${matched === 1 ? "game" : "games"}`,
-    reference: (n: number) => `League reference: ${n} ${n === 1 ? "game" : "games"}`,
+    reference: (n: number) => `League reference: ${n} ${n === 1 ? "game" : "games"} by other teams, not counted above`,
     noReference: "No game in the league has this exact matchup",
     unit: (window: string) =>
       `Opponent jungler came to the lane or fought in the first ${window} / matched games whose early game can be judged`,
@@ -96,8 +100,12 @@ export const en = {
     heldChampion: (position: string) => `Held ${position}`,
     empty: "The opponent has no finished games in these patches, so there is no usual pick to compare against.",
     lead: {
-      label: "Gold lead at 10:00",
-      labelAdc: "ADC gold lead at 10:00",
+      group: "Gold lead at 10:00 · control group",
+      groupAdc: "ADC gold lead at 10:00 · control group",
+      scope: (n: number, pool: string) => `${n} ${n === 1 ? "game" : "games"} by any team · ${pool}`,
+      shared: "One number for both candidates: they have the same ADC",
+      showDetails: "Show intervals and 15:00",
+      hideDetails: "Hide intervals and 15:00",
       games: (n: number) => `${n} ${n === 1 ? "game" : "games"}`,
       interval: (low: string, high: string) => `95% [${low}, ${high}]`,
       pair: (ours: string, theirs: string) => `${ours} vs ${theirs}`,
@@ -105,7 +113,7 @@ export const en = {
       few: "few games",
       none: (pair: string) => `No games with ${pair}`,
       at900: (value: string) => `At 15:00 ${value}`,
-      unit: "Gold lead: the candidate minus the opponent's usual pick (ADC against ADC in the bot lane); plus means the candidate is ahead. It is a snapshot at 10:00 and 15:00, whatever the jungler window is.",
+      unit: "Gold lead (control group): the candidate minus the opponent's usual pick (ADC against ADC in the bot lane), over games by any team with exactly that pair of champions in the patch range, not the opponent's own games counted above. Plus means the candidate is ahead. It is a snapshot at 10:00 and 15:00, whatever the jungler window is.",
       title:
         "Mean gold lead of the candidate over the opponent's usual pick (ADC against ADC in the bot lane) at 10:00 of game clock, from games with exactly this pair of champions (any team, either side) in the patch range. The pool is the opponent's league; with fewer than 5 games it widens to all leagues.",
     },
@@ -117,7 +125,7 @@ export const en = {
     gameOption: (teams: string, game: number, patch: string, status: string, reference: boolean) =>
       `${reference ? "League reference · " : ""}${teams} · Game ${game} · ${patch} · ${status}`,
     status: {
-      fightAt: (clock: string) => `Jungler at ${clock}`,
+      fightAt: (clock: string) => `Jungler first involved ${clock}`,
       noFight: "No fight recorded",
       coverage: "Not enough early data",
       laneUnclear: "Lane unclear",
@@ -147,6 +155,7 @@ export const en = {
 
   map: {
     label: "Positions sketch",
+    sceneLabel: "Scene",
     ariaLabel: (clock: string, summary: string) => `Positions at ${clock}. ${summary}`,
     key: { ours: "Candidates", theirs: "Opponent" },
     noPosition: "No positions recorded at this moment",
@@ -202,7 +211,7 @@ export const en = {
     listTitle: "Saved memos",
     listEmpty: "No saved memos yet.",
     evidenceLine: (teams: string, patch: string, game: number, clock: string) =>
-      `${teams} · Patch ${patch} · Game ${game} · ${clock}`,
+      `${teams} · Patch ${patch} · Game ${game} · scene ${clock}`,
     noEvidence: "No evidence game",
     reopen: "Reopen",
     remove: "Delete",
@@ -218,7 +227,9 @@ export const en = {
       `${slot} is clearly ahead on gold at 10:00 (${ahead} against ${behind}); the intervals do not overlap.`,
     slight: (slot: string, ahead: string, behind: string) =>
       `${slot} is ahead on gold at 10:00 (${ahead} against ${behind}), but the intervals overlap: the gap may be noise.`,
-    same: "Both candidates have the same ADC, so the lead cannot tell them apart.",
+    same: "Both candidates have the same ADC, so the gold lead is one shared number and cannot tell them apart.",
+    population:
+      "The two gold leads come from different game sets (this league and all leagues), so no edge is claimed.",
     few: "Fewer than five games behind one of the leads: no edge either way.",
     missing: "No gold lead to compare.",
     level: "The two gold leads are equal.",
@@ -235,6 +246,8 @@ export const en = {
 
   footer: {
     dataNote: "The demo data is virtual: teams, leagues and games are invented. GRID data is not included.",
+    demoNote:
+      "Offline demo: this one file holds the app and the virtual games. It sends nothing anywhere; memos stay in this browser under a name of their own.",
   },
 };
 

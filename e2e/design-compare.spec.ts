@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 //   A: lane strip with a side panel for the selected lane.
 //   B: one table, a row per lane.
 //   C: three lane columns.
-// For each layout and screen size it records which of the 21 facts a coach needs for a decision are on screen
+// For each layout and screen size it records which of the 20 facts a coach needs for a decision are on screen
 // without scrolling or clicking, how many clicks it takes to see the rest, how many clicks it takes to open the
 // scenes of a candidate in another lane, and how far the memo is from the top. Screenshots go to docs/design-candidates/.
 const outDir = path.join(import.meta.dirname, "..", "docs", "design-candidates");
@@ -17,7 +17,8 @@ const sizes = [
   { width: 390, height: 844 },
 ];
 const LANE_LABEL: Record<string, string> = { top: "Top", mid: "Mid" };
-const FACTS_TOTAL = 21; // 6 exact-matchup counts, 6 gold leads, 3 pressures, 3 usual picks, 3 edge lines
+// 6 exact-matchup counts, 5 gold leads (the bot lane's two candidates share one ADC lead), 3 pressures, 3 usual picks, 3 edge lines
+const FACTS_TOTAL = 20;
 
 interface FactProbe {
   id: string;
@@ -105,7 +106,7 @@ for (const layout of layouts) {
 
 test.afterAll(() => {
   const table = [
-    "| Layout | Screen | Facts on the first screen | Clicks to see all 21 facts | Clicks to open top-lane B scenes | Memo from the top | Page height |",
+    "| Layout | Screen | Facts on the first screen | Clicks to see all 20 facts | Clicks to open top-lane B scenes | Memo from the top | Page height |",
     "| --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
   ].join("\n");

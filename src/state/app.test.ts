@@ -230,6 +230,61 @@ describe("draft memo", () => {
     expect(view.evidence.missing).toBe(false);
   });
 
+  it("reopens a League reference memo with its game, time, source, patch range, window and both champion sets", () => {
+    // Saved on a narrower patch range and the 8-minute window, from a League reference game of another league's teams.
+    const narrow = run(
+      start(),
+      { type: "setRange", moved: "from", patch: "26.19" },
+      { type: "setWindow", window: 480 },
+      { type: "setCandidate", slot: 1, champion: "Lulu" },
+    );
+    const view = deriveView(fixtureGames, narrow);
+    const scene = view.evidence.scenes.find((s) => s.event.t === 258)!;
+    const saved = run(narrow, { type: "selectScene", gameId: view.evidence.row!.game.gameId, eventIndex: scene.eventIndex });
+    const memo = saveMemo(saved);
+    expect(memo).toMatchObject({
+      range: { from: "26.19", to: "26.20" },
+      window: 480,
+      ours: { adc: "Ezreal", support: "Lulu" },
+      theirs: { adc: "Lucian", support: "Nami" },
+      evidence: {
+        gameId: "VG-011",
+        time: 258,
+        scope: "league",
+        league: "Harbor League",
+        blueTeam: "Delta Drift",
+        redTeam: "Lantern Club",
+        patch: "26.19",
+        gameNumber: 1,
+      },
+    });
+    const untouched = structuredClone(memo);
+
+    // The coach moves on to another opponent, range, window and lane, then reopens the memo.
+    const elsewhere = run(
+      start(),
+      { type: "setOpponent", opponentId: "delta-drift" },
+      { type: "setWindow", window: 600 },
+      { type: "selectLane", lane: "top" },
+    );
+    expect(elsewhere.range).not.toEqual(memo.range);
+    const restored = run(elsewhere, { type: "restoreMemo", memo });
+    const after = deriveView(fixtureGames, restored);
+
+    expect(restored.opponentId).toBe("harbor-hawks");
+    expect(restored.range).toEqual({ from: "26.19", to: "26.20" });
+    expect(restored.window).toBe(480);
+    expect(restored.lane).toBe("bot");
+    expect(restored.lanes.bot.slots[restored.lanes.bot.active]).toEqual({ adc: "Ezreal", support: "Lulu" });
+    expect(after.evidence.row?.scope).toBe("league");
+    expect(after.evidence.row?.game.gameId).toBe("VG-011");
+    expect(after.evidence.scene?.event.t).toBe(258);
+    expect(after.current.counts.matched).toBe(0);
+    // Reopening never edits the memo: not its text, not its evidence.
+    expect(memo).toEqual(untouched);
+    expect(parseMemos(JSON.stringify([memo]))).toEqual([untouched]);
+  });
+
   it("restores into the other candidate when the memo's set is already one of the two", () => {
     const base = run(start(), { type: "setActive", slot: 1 });
     const memo = saveMemo(base);

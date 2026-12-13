@@ -1,74 +1,74 @@
 {
   "a-1440x900": {
-    "factsOnFirstScreen": 11,
-    "factsInPage": 12,
+    "factsOnFirstScreen": 9,
+    "factsInPage": 11,
     "clicksToSeeAll": 2,
     "clicksToOpenScenes": 2,
-    "memoFromTop": 987,
-    "pageHeight": 1278
+    "memoFromTop": 1173,
+    "pageHeight": 1475
   },
   "a-1280x720": {
-    "factsOnFirstScreen": 8,
-    "factsInPage": 12,
+    "factsOnFirstScreen": 7,
+    "factsInPage": 11,
     "clicksToSeeAll": 2,
     "clicksToOpenScenes": 2,
-    "memoFromTop": 1055,
-    "pageHeight": 1346
+    "memoFromTop": 1311,
+    "pageHeight": 1613
   },
   "a-390x844": {
-    "factsOnFirstScreen": 8,
-    "factsInPage": 12,
+    "factsOnFirstScreen": 7,
+    "factsInPage": 11,
     "clicksToSeeAll": 2,
     "clicksToOpenScenes": 2,
-    "memoFromTop": 1851,
-    "pageHeight": 2277
+    "memoFromTop": 2199,
+    "pageHeight": 2645
   },
   "b-1440x900": {
-    "factsOnFirstScreen": 21,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 19,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 1446,
-    "pageHeight": 1737
+    "memoFromTop": 1632,
+    "pageHeight": 1934
   },
   "b-1280x720": {
-    "factsOnFirstScreen": 19,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 13,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 1391,
-    "pageHeight": 1682
+    "memoFromTop": 1710,
+    "pageHeight": 2011
   },
   "b-390x844": {
-    "factsOnFirstScreen": 6,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 5,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 3042,
-    "pageHeight": 3469
+    "memoFromTop": 3415,
+    "pageHeight": 3861
   },
   "c-1440x900": {
-    "factsOnFirstScreen": 21,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 20,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 1410,
-    "pageHeight": 1701
+    "memoFromTop": 1464,
+    "pageHeight": 1766
   },
   "c-1280x720": {
-    "factsOnFirstScreen": 19,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 15,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 1388,
-    "pageHeight": 1679
+    "memoFromTop": 1466,
+    "pageHeight": 1768
   },
   "c-390x844": {
-    "factsOnFirstScreen": 7,
-    "factsInPage": 21,
+    "factsOnFirstScreen": 6,
+    "factsInPage": 20,
     "clicksToSeeAll": 0,
     "clicksToOpenScenes": 1,
-    "memoFromTop": 2834,
-    "pageHeight": 3261
+    "memoFromTop": 3271,
+    "pageHeight": 3717
   }
 }

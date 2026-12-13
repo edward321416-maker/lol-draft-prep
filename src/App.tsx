@@ -46,6 +46,8 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
   }, [games]);
   const [memos, setMemos] = useState<DraftMemo[]>(() => storage.load());
   const evidenceHeading = useRef<HTMLHeadingElement>(null);
+  // The 95% intervals and the 15:00 values stay folded away until the coach opens them, for every lane at once.
+  const [details, setDetails] = useState(false);
   const layout = readLayout();
 
   return (
@@ -54,11 +56,24 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
         <h1>{t.pageTitle}</h1>
         <ConditionsBar view={view} state={state} dispatch={dispatch} />
       </div>
-      {layout === "a" && <LaneBoard view={view} state={state} dispatch={dispatch} />}
-      {layout === "b" && <DecisionTable view={view} state={state} pools={pools} dispatch={dispatch} />}
-      {layout === "c" && <LaneColumns view={view} state={state} pools={pools} dispatch={dispatch} />}
+      {layout === "a" && <LaneBoard view={view} state={state} details={details} dispatch={dispatch} />}
+      {layout === "b" && (
+        <DecisionTable view={view} state={state} pools={pools} details={details} onDetails={setDetails} dispatch={dispatch} />
+      )}
+      {layout === "c" && (
+        <LaneColumns view={view} state={state} pools={pools} details={details} onDetails={setDetails} dispatch={dispatch} />
+      )}
       <div className={layout === "a" ? "work-grid" : "work-grid single"}>
-        {layout === "a" && <CandidatePanel view={view} state={state} pools={pools} dispatch={dispatch} />}
+        {layout === "a" && (
+          <CandidatePanel
+            view={view}
+            state={state}
+            pools={pools}
+            details={details}
+            onDetails={setDetails}
+            dispatch={dispatch}
+          />
+        )}
         <EvidencePanel view={view} state={state} dispatch={dispatch} headingRef={evidenceHeading} />
       </div>
       <MemoPanel

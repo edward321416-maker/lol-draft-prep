@@ -45,6 +45,19 @@ describe("leadEdge", () => {
     });
   });
 
+  it("claims nothing when the two leads come from different game sets (one league, every league)", () => {
+    const league = lead(many(300), ["Ahri", "Taliyah"]);
+    const everyLeague: LaneLeadResult = { ...lead(many(-200), ["Orianna", "Taliyah"]), pool: "all" };
+    expect(leadEdge(league, everyLeague)).toEqual({ leader: null, kind: "none", reason: "population" });
+    expect(leadEdge(everyLeague, league)).toEqual({ leader: null, kind: "none", reason: "population" });
+  });
+
+  it("still compares two leads that both come from every league", () => {
+    const first: LaneLeadResult = { ...lead(many(300), ["Ahri", "Taliyah"]), pool: "all" };
+    const second: LaneLeadResult = { ...lead(many(-200), ["Orianna", "Taliyah"]), pool: "all" };
+    expect(leadEdge(first, second)).toEqual({ leader: 0, kind: "clear" });
+  });
+
   it("says nothing when two different pairs have exactly the same mean", () => {
     const edge = leadEdge(lead(many(50), ["Ahri", "Taliyah"]), lead(many(50), ["Orianna", "Taliyah"]));
     expect(edge).toEqual({ leader: null, kind: "none", reason: "level" });

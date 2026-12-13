@@ -176,9 +176,12 @@ export function MatchMap({
         <span className="away">{t.map.key.theirs}</span>
       </div>
       {event && (
-        <time className="map-clock" dateTime={`PT${Math.floor(event.t / 60)}M${event.t % 60}S`}>
-          {formatClock(event.t)}
-        </time>
+        <div className="map-badge">
+          <span className="map-badge-label">{t.map.sceneLabel}</span>
+          <time className="map-clock" dateTime={`PT${Math.floor(event.t / 60)}M${event.t % 60}S`}>
+            {formatClock(event.t)}
+          </time>
+        </div>
       )}
       {event && !hasPositions && <p className="map-empty">{t.map.noPosition}</p>}
       {!event && (

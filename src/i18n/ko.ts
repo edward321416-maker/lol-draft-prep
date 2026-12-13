@@ -80,18 +80,26 @@ export const ko: Messages = {
     games: () => "세트",
     viewGames: "경기 보기",
     selected: "선택 중",
-    noMatch: "이 구도의 상대 경기 0세트",
+    countLabel: "상대 정글러 개입",
+    countScope: (team) => `${team}의 이 조합 경기`,
+    judgeableShort: (judgeable, matched) => `${matched}세트 중 ${judgeable}세트 판정`,
+    compare: (lane) => `${lane} 후보 두 명 비교`,
+    noMatch: "이 조합의 상대 경기 0세트",
     judgeableOfMatched: (judgeable, matched) => `일치 ${matched}세트 중 ${judgeable}세트 판정 가능`,
     allUnjudgeable: (matched) => `일치 ${matched}세트 모두 초반 기록이 부족해요`,
-    reference: (n) => `리그 참고 ${n}세트`,
+    reference: (n) => `리그 참고: 다른 팀 ${n}세트 (위 집계에 넣지 않음)`,
     noReference: "같은 리그에도 이 구도의 경기가 없어요",
     unit: (window) => `초반 ${window} 안에 상대 정글러가 라인에 오거나 교전한 세트 / 초반을 판정할 수 있는 일치 세트`,
     holdLabel: "고정할 포지션",
     heldChampion: (position) => `고정 ${position}`,
     empty: "이 패치 범위에 상대가 치른 경기가 없어서 비교할 기준 픽이 없어요.",
     lead: {
-      label: "10분 골드 리드",
-      labelAdc: "원딜 10분 골드 리드",
+      group: "10분 골드 리드 · 대조군",
+      groupAdc: "원딜 10분 골드 리드 · 대조군",
+      scope: (n, pool) => `${pool} · 어느 팀이든 ${n}세트`,
+      shared: "두 후보가 같은 원딜이라 하나의 값을 함께 써요",
+      showDetails: "신뢰구간·15분 보기",
+      hideDetails: "신뢰구간·15분 접기",
       games: (n) => `${n}세트`,
       interval: (low, high) => `95% [${low}, ${high}]`,
       pair: (ours, theirs) => `${ours} vs ${theirs}`,
@@ -99,7 +107,7 @@ export const ko: Messages = {
       few: "표본 적음",
       none: (pair) => `${pair} 경기 없음`,
       at900: (value) => `15분 ${value}`,
-      unit: "골드 리드: 후보에서 상대 기준 픽을 뺀 값입니다(바텀은 원딜 대 원딜). 양수면 후보가 앞서요. 10분·15분 시점의 값이라 정글러 구간을 바꿔도 달라지지 않아요.",
+      unit: "골드 리드(대조군): 후보에서 상대 기준 픽을 뺀 값입니다(바텀은 원딜 대 원딜). 패치 범위에서 정확히 이 챔피언 조합이 만난 어느 팀의 세트든 모은 값이라, 위의 상대 팀 경기 집계와는 다른 모집단이에요. 양수면 후보가 앞서요. 10분·15분 시점의 값이라 정글러 구간을 바꿔도 달라지지 않아요.",
       title:
         "후보가 상대 기준 픽을 10분(게임 시계)에 얼마나 앞섰는지의 평균 골드 리드입니다(바텀은 원딜 대 원딜). 패치 범위에서 정확히 이 챔피언 조합이 만난 세트(어느 팀이든, 어느 진영이든)를 모았습니다. 기본은 상대의 리그이고 5세트 미만이면 모든 리그로 넓힙니다.",
     },
@@ -111,7 +119,7 @@ export const ko: Messages = {
     gameOption: (teams, game, patch, status, reference) =>
       `${reference ? "리그 참고 · " : ""}${teams} · ${game}세트 · ${patch} · ${status}`,
     status: {
-      fightAt: (clock) => `정글러 ${clock}`,
+      fightAt: (clock) => `정글러 첫 개입 ${clock}`,
       noFight: "교전 기록 없음",
       coverage: "초반 기록 부족",
       laneUnclear: "라인 불명확",
@@ -137,6 +145,7 @@ export const ko: Messages = {
   map: {
     label: "경기 상황 스케치",
     ariaLabel: (clock, summary) => `${clock}의 위치. ${summary}`,
+    sceneLabel: "장면",
     key: { ours: "후보 조합", theirs: "상대" },
     noPosition: "이 시점에는 기록된 위치가 없어요",
     noScene: "이 라인에는 위치도에 그릴 이벤트가 없어요.",
@@ -190,7 +199,7 @@ export const ko: Messages = {
     emptyText: "저장하기 전에 메모를 적어 주세요.",
     listTitle: "저장한 메모",
     listEmpty: "저장한 메모가 아직 없어요.",
-    evidenceLine: (teams, patch, game, clock) => `${teams} · 패치 ${patch} · ${game}세트 · ${clock}`,
+    evidenceLine: (teams, patch, game, clock) => `${teams} · 패치 ${patch} · ${game}세트 · 장면 ${clock}`,
     noEvidence: "근거 경기 없음",
     reopen: "다시 열기",
     remove: "삭제",
@@ -206,7 +215,8 @@ export const ko: Messages = {
       `${slot} 후보가 10분 골드에서 분명히 앞서요(${ahead} 대 ${behind}). 두 구간이 겹치지 않아요.`,
     slight: (slot, ahead, behind) =>
       `${slot} 후보가 10분 골드에서 앞서지만(${ahead} 대 ${behind}) 구간이 겹쳐서 차이가 우연일 수 있어요.`,
-    same: "두 후보의 원딜이 같아서 골드 리드로는 가를 수 없어요.",
+    same: "두 후보의 원딜이 같아서 골드 리드는 하나의 공통 값이고, 후보를 가를 수 없어요.",
+    population: "두 골드 리드가 서로 다른 경기 묶음(이 리그와 모든 리그)에서 나와서 우위를 말하지 않아요.",
     few: "한쪽 리드가 5세트 미만에 기대고 있어서 어느 쪽도 우위로 보지 않아요.",
     missing: "비교할 골드 리드가 없어요.",
     level: "두 골드 리드가 같아요.",
@@ -223,5 +233,6 @@ export const ko: Messages = {
 
   footer: {
     dataNote: "데모 데이터는 가상이에요. 팀, 리그, 경기는 모두 만들어낸 자료이며 GRID 데이터는 들어 있지 않아요.",
+    demoNote: "오프라인 데모: 이 파일 하나에 앱과 가상 경기가 들어 있어요. 어디로도 전송하지 않고, 메모는 이 브라우저에 별도 이름으로만 저장돼요.",
   },
 };

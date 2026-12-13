@@ -44,7 +44,16 @@ const percent = (share: number) => Math.round(share * 100);
  * How often the opponent's jungler came or fought in this lane over all its games, with a 95% interval,
  * next to the league's share and whether the two really differ.
  */
-export function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; windowSeconds: number }) {
+export function Pressure({
+  pressure,
+  windowSeconds,
+  details = false,
+}: {
+  pressure: LanePressure;
+  windowSeconds: number;
+  /** Show the 95% interval; it is folded away until the coach asks for the details. */
+  details?: boolean;
+}) {
   const { t } = useI18n();
   const { team } = pressure;
   const summary = describePressure(pressure);
@@ -63,7 +72,7 @@ export function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; 
         <>
           <strong>{t.laneCard.pressureValue(team.involved, team.judged)}</strong>
           {few && <span className="tag muted">{t.laneCard.pressureFew}</span>}
-          {summary.interval && (
+          {details && summary.interval && (
             <span className="pressure-interval">
               {" "}
               · {t.laneCard.pressureInterval(percent(summary.interval.low), percent(summary.interval.high))}
@@ -82,10 +91,12 @@ export function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; 
 export function LaneBoard({
   view,
   state,
+  details,
   dispatch,
 }: {
   view: AppView;
   state: AppState;
+  details: boolean;
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
@@ -114,7 +125,7 @@ export function LaneBoard({
               {rate}
               <small>{t.laneCard.unit(t.conditions.windowName(state.window))}</small>
             </span>
-            <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} />
+            <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} details={details} />
             <span className="lane-note">{note}</span>
           </button>
         );

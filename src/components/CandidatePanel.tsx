@@ -4,7 +4,7 @@ import type { Lane, Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
 import { leadEdge } from "../logic/decision";
-import { CandidateCard, HoldControls, laneControls, usualText } from "./candidateParts";
+import { CandidateCard, CandidateNotes, HoldControls, LaneLeads, laneControls, usualText } from "./candidateParts";
 import { EdgeLine } from "./LaneColumns";
 import { setLabel } from "./format";
 
@@ -13,11 +13,15 @@ export function CandidatePanel({
   view,
   state,
   pools,
+  details,
+  onDetails,
   dispatch,
 }: {
   view: AppView;
   state: AppState;
   pools: Record<Position, string[]>;
+  details: boolean;
+  onDetails: (open: boolean) => void;
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
@@ -46,12 +50,14 @@ export function CandidatePanel({
             analysis={view.candidates[slot]}
             laneState={laneState}
             pools={pools}
-            hasLeads={view.hasLeads}
-            leadTestId={`lead-${slot}`}
+            team={view.opponent?.name ?? ""}
             dispatch={dispatch}
           />
         ))}
       </div>
+      {view.hasLeads && (
+        <LaneLeads lane={lane} first={view.candidates[0]} second={view.candidates[1]} details={details} testIdBase="lead" />
+      )}
       {view.hasLeads && (
         <EdgeLine
           edge={leadEdge(view.candidates[0].lead, view.candidates[1].lead)}
@@ -59,10 +65,7 @@ export function CandidatePanel({
           second={view.candidates[1]}
         />
       )}
-      <p className="unit">
-        <strong>{t.candidates.unit(t.conditions.windowName(state.window))}</strong>
-      </p>
-      {view.hasLeads && <p className="unit lead-unit">{t.candidates.lead.unit}</p>}
+      <CandidateNotes windowSeconds={state.window} hasLeads={view.hasLeads} details={details} onDetails={onDetails} />
     </section>
   );
 }

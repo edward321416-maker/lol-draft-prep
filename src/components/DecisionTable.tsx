@@ -4,7 +4,7 @@ import { leadEdge } from "../logic/decision";
 import { LANES, type Lane, type Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { CandidateCard, CandidateNotes, HoldControls, usualText } from "./candidateParts";
+import { CandidateCard, CandidateNotes, HoldControls, LaneLeads, usualText } from "./candidateParts";
 import { setLabel } from "./format";
 import { Pressure } from "./LaneBoard";
 import { EdgeLine } from "./LaneColumns";
@@ -14,11 +14,15 @@ export function DecisionTable({
   view,
   state,
   pools,
+  details,
+  onDetails,
   dispatch,
 }: {
   view: AppView;
   state: AppState;
   pools: Record<Position, string[]>;
+  details: boolean;
+  onDetails: (open: boolean) => void;
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
@@ -66,7 +70,7 @@ export function DecisionTable({
                         ? t.candidates.against(setLabel(lane, analysis.theirs))
                         : "—"}
                   </p>
-                  <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} />
+                  <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} details={details} />
                 </td>
                 {([0, 1] as const).map((slot) => (
                   <td key={slot} data-label={slot === 0 ? copy.candidateA : copy.candidateB}>
@@ -76,13 +80,15 @@ export function DecisionTable({
                       analysis={slot === 0 ? first : second}
                       laneState={laneState}
                       pools={pools}
-                      hasLeads={view.hasLeads}
-                      leadTestId={`lead-${lane}-${slot}`}
+                      team={view.opponent?.name ?? ""}
                       dispatch={dispatch}
                     />
                   </td>
                 ))}
                 <td data-label={copy.edge}>
+                  {view.hasLeads && (
+                    <LaneLeads lane={lane} first={first} second={second} details={details} testIdBase={`lead-${lane}`} />
+                  )}
                   {view.hasLeads && <EdgeLine edge={leadEdge(first.lead, second.lead)} first={first} second={second} />}
                 </td>
               </tr>
@@ -91,7 +97,7 @@ export function DecisionTable({
         </tbody>
       </table>
     </div>
-    <CandidateNotes windowSeconds={state.window} hasLeads={view.hasLeads} />
+    <CandidateNotes windowSeconds={state.window} hasLeads={view.hasLeads} details={details} onDetails={onDetails} />
     </>
   );
 }

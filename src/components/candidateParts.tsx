@@ -3,7 +3,7 @@ import { useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { LaneAnalysis } from "../logic/analysis";
 import type { UsualPick } from "../logic/candidates";
-import type { LeadStat } from "../logic/laneLead";
+import type { LaneLeadResult, LeadStat } from "../logic/laneLead";
 import { MIN_SAMPLE_GAMES } from "../logic/sample";
 import { LANE_POSITIONS, type Lane, type Position } from "../model/game-record";
 import type { Action, LaneState } from "../state/app";
@@ -28,8 +28,11 @@ export function usualText(t: Messages, lane: Lane, usual: UsualPick): string {
   return next ? `${head} · ${t.candidates.usualNext(`${name(next.set)} ${next.games}`)}` : head;
 }
 
-/** The exact-matchup `n / m` with its notes, from the opponent's own games only. */
-export function candidateCount(t: Messages, analysis: LaneAnalysis) {
+/**
+ * The exact-matchup `n / m` with what it counts, from the opponent's own games only:
+ * the games in which their jungler came, out of the games with this matchup that can be judged.
+ */
+export function candidateCount(t: Messages, analysis: LaneAnalysis, team: string) {
   const { counts, theirs, scope, rows } = analysis;
   if (!theirs) return { main: <span>{t.laneCard.noGames}</span>, note: t.candidates.empty };
   if (counts.matched === 0) {
@@ -41,6 +44,12 @@ export function candidateCount(t: Messages, analysis: LaneAnalysis) {
   if (counts.judgeable === 0) {
     return { main: <span>{t.candidates.allUnjudgeable(counts.matched)}</span>, note: null };
   }
+  const scopeNote = [
+    t.candidates.countScope(team),
+    counts.matched !== counts.judgeable ? t.candidates.judgeableShort(counts.judgeable, counts.matched) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return {
     main: (
       <span>
@@ -49,11 +58,11 @@ export function candidateCount(t: Messages, analysis: LaneAnalysis) {
           {" "}
           / {counts.judgeable} {t.candidates.games(counts.judgeable)}
         </span>
+        <span className="count-label"> · {t.candidates.countLabel}</span>
         {counts.judgeable < MIN_SAMPLE_GAMES && <span className="tag muted">{t.candidates.few}</span>}
       </span>
     ),
-    note:
-      counts.matched !== counts.judgeable ? t.candidates.judgeableOfMatched(counts.judgeable, counts.matched) : null,
+    note: scopeNote,
   };
 }
 
@@ -63,46 +72,133 @@ export function leadInterval(t: Messages, stat: LeadStat): string | null {
     : t.candidates.lead.interval(signed(stat.low), signed(stat.high));
 }
 
-/** The candidate's gold lead over the opponent's usual pick, with how many games it stands on. */
-export function LeadBlock({ analysis, lane, testId }: { analysis: LaneAnalysis; lane: Lane; testId: string }) {
+/** The bot lane's candidates share one ADC lead when they have the same ADC: it is one number, not one per support. */
+export function sharesLead(lane: Lane, first: LaneAnalysis, second: LaneAnalysis): boolean {
+  return (
+    lane === "bot" &&
+    first.lead !== null &&
+    second.lead !== null &&
+    first.lead.champions[0] === second.lead.champions[0] &&
+    first.lead.champions[1] === second.lead.champions[1]
+  );
+}
+
+function LeadRow({
+  lead,
+  slot,
+  shared,
+  details,
+  testId,
+}: {
+  lead: LaneLeadResult;
+  slot: 0 | 1;
+  shared: boolean;
+  details: boolean;
+  testId: string;
+}) {
   const { t } = useI18n();
-  const { lead } = analysis;
-  if (!lead) return null;
   const copy = t.candidates.lead;
   const pair = copy.pair(lead.champions[0], lead.champions[1]);
-  const label = lane === "bot" ? copy.labelAdc : copy.label;
   const stat = lead.at600;
+  const slotMark = shared ? null : (
+    <span className="slot" aria-hidden="true">
+      {t.candidates.slot[slot]}
+    </span>
+  );
   if (!stat) {
     return (
-      <div className="lead muted" data-testid={testId} data-fact="lead" title={copy.title}>
-        <p className="lead-head">
-          <span>{label}</span>
+      <div className="lead-row muted" data-testid={testId} data-fact="lead" data-slot={shared ? undefined : slot}>
+        <p className="lead-row-head">
+          {slotMark}
+          <span className="lead-pair">{copy.none(pair)}</span>
         </p>
-        <p className="lead-detail">{copy.none(pair)}</p>
       </div>
     );
   }
   const few = stat.n < MIN_SAMPLE_GAMES;
   const pool = lead.pool === "league" ? lead.league : copy.poolAll;
   const later = lead.at900;
-  const laterText = later
-    ? `${signed(later.mean)}${leadInterval(t, later) ? ` · ${leadInterval(t, later)}` : ""}`
-    : null;
+  const interval = leadInterval(t, stat);
+  const laterInterval = later ? leadInterval(t, later) : null;
   return (
-    <div className={`lead${few ? " muted" : ""}`} data-testid={testId} data-fact="lead" title={copy.title}>
-      <p className="lead-head">
-        <span>{label}</span>
-        <strong>{signed(stat.mean)}</strong>
+    <div
+      className={`lead-row${few ? " muted" : ""}`}
+      data-testid={testId}
+      data-fact="lead"
+      data-slot={shared ? undefined : slot}
+    >
+      <p className="lead-row-head">
+        {slotMark}
+        <span className="lead-pair">{pair}</span>
+        <strong className="lead-value">{signed(stat.mean)}</strong>
       </p>
-      <p className="lead-detail">
-        {leadInterval(t, stat) && <>{leadInterval(t, stat)} · </>}
-        {copy.games(stat.n)}
+      <p className="lead-row-meta">
+        {copy.scope(stat.n, pool)}
         {few && <span className="tag muted">{copy.few}</span>}
       </p>
-      <p className="lead-detail">
-        {pair} · {pool}
-      </p>
-      {laterText && <p className="lead-detail lead-later">{copy.at900(laterText)}</p>}
+      {shared && <p className="lead-row-meta">{copy.shared}</p>}
+      {details && (
+        <p className="lead-row-detail" data-testid={`${testId}-details`}>
+          {interval}
+          {later && (
+            <>
+              {interval ? " · " : ""}
+              {copy.at900(`${signed(later.mean)}${laterInterval ? ` · ${laterInterval}` : ""}`)}
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The gold lead of both candidates of a lane: a control group of games by any team with the same pair of champions,
+ * a different population from the opponent's own games counted on the candidate cards. When both bot candidates have the
+ * same ADC the lead is one shared row, so it cannot be read as a per-support number.
+ */
+export function LaneLeads({
+  lane,
+  first,
+  second,
+  details,
+  testIdBase,
+}: {
+  lane: Lane;
+  first: LaneAnalysis;
+  second: LaneAnalysis;
+  details: boolean;
+  testIdBase: string;
+}) {
+  const { t } = useI18n();
+  const copy = t.candidates.lead;
+  const shared = sharesLead(lane, first, second);
+  return (
+    <div className="lane-leads">
+      {(first.lead || second.lead) && (
+        <>
+          <p className="leads-title" title={copy.title}>
+            {lane === "bot" ? copy.groupAdc : copy.group}
+          </p>
+          {shared ? (
+            <LeadRow lead={first.lead!} slot={0} shared details={details} testId={`${testIdBase}-shared`} />
+          ) : (
+            ([first, second] as const).map(
+              (analysis, slot) =>
+                analysis.lead && (
+                  <LeadRow
+                    key={slot}
+                    lead={analysis.lead}
+                    slot={slot as 0 | 1}
+                    shared={false}
+                    details={details}
+                    testId={`${testIdBase}-${slot}`}
+                  />
+                ),
+            )
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -151,15 +247,14 @@ export function HoldControls({
   );
 }
 
-/** One candidate of one lane: the champion picker, `n / m`, the gold lead, and the button that opens its games. */
+/** One candidate of one lane: the champion picker, `n / m` with what it counts, and the button that opens its games. */
 export function CandidateCard({
   lane,
   slot,
   analysis,
   laneState,
   pools,
-  hasLeads,
-  leadTestId,
+  team,
   dispatch,
 }: {
   lane: Lane;
@@ -167,8 +262,8 @@ export function CandidateCard({
   analysis: LaneAnalysis;
   laneState: LaneState;
   pools: Record<Position, string[]>;
-  hasLeads: boolean;
-  leadTestId: string;
+  /** The opponent's name, so the count says whose games it counts. */
+  team: string;
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
@@ -176,7 +271,7 @@ export function CandidateCard({
   const active = laneState.active === slot;
   const other = laneState.slots[slot === 0 ? 1 : 0][moving];
   const current = laneState.slots[slot][moving] ?? "";
-  const { main, note } = candidateCount(t, analysis);
+  const { main, note } = candidateCount(t, analysis, team);
   return (
     <div className={`candidate${active ? " active" : ""}`} data-slot={slot} data-lane={lane}>
       <div className="candidate-line">
@@ -194,9 +289,6 @@ export function CandidateCard({
             </option>
           ))}
         </select>
-      </div>
-      <div className="candidate-data" data-fact="count">
-        {main}
         <button
           type="button"
           className="evidence-choice"
@@ -207,21 +299,38 @@ export function CandidateCard({
           {active ? t.candidates.selected : t.candidates.viewGames}
         </button>
       </div>
+      <div className="candidate-data" data-fact="count">
+        {main}
+      </div>
       {note && <p className="candidate-note">{note}</p>}
-      {hasLeads && <LeadBlock analysis={analysis} lane={lane} testId={leadTestId} />}
     </div>
   );
 }
 
-/** The two footnotes of the candidate comparison: what `n / m` counts, and that the gold lead is a snapshot. */
-export function CandidateNotes({ windowSeconds, hasLeads }: { windowSeconds: number; hasLeads: boolean }) {
+/** The footnotes of the candidate comparison: what `n / m` counts, what the gold lead is, and the details switch. */
+export function CandidateNotes({
+  windowSeconds,
+  hasLeads,
+  details,
+  onDetails,
+}: {
+  windowSeconds: number;
+  hasLeads: boolean;
+  details: boolean;
+  onDetails: (open: boolean) => void;
+}) {
   const { t } = useI18n();
   return (
     <div className="candidate-notes">
-      <p className="unit">
-        <strong>{t.candidates.unit(t.conditions.windowName(windowSeconds))}</strong>
-      </p>
-      {hasLeads && <p className="unit lead-unit">{t.candidates.lead.unit}</p>}
+      <div className="notes-text">
+        <p className="unit">
+          <strong>{t.candidates.unit(t.conditions.windowName(windowSeconds))}</strong>
+        </p>
+        {hasLeads && <p className="unit lead-unit">{t.candidates.lead.unit}</p>}
+      </div>
+      <button type="button" className="chip details-toggle" aria-pressed={details} onClick={() => onDetails(!details)}>
+        {details ? t.candidates.lead.hideDetails : t.candidates.lead.showDetails}
+      </button>
     </div>
   );
 }
