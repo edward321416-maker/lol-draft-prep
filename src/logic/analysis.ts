@@ -1,0 +1,51 @@
+import type { GameRecord, Lane, LaneSet } from "../model/game-record";
+import { expectedOpponentSet } from "./candidates";
+import { countMatches, judgeMatches, sortEvidence, type JudgedMatch, type LaneCounts } from "./judge";
+import { resolveMatches, type MatchScope } from "./matching";
+import type { PatchRange } from "./patch";
+
+export interface LaneAnalysis {
+  lane: Lane;
+  /** The champions Cloud9 is considering. */
+  ours: LaneSet;
+  /** What the opponent usually plays here; null when the opponent has no finished game in the range. */
+  theirs: LaneSet | null;
+  /** Whose games fill `rows`: the opponent's own, other teams' league references, or nothing. */
+  scope: MatchScope | "none";
+  /** Evidence games, best first. */
+  rows: JudgedMatch[];
+  /** The opponent's own numbers. All zero unless `scope` is "opponent": references never count here. */
+  counts: LaneCounts;
+}
+
+const NO_COUNTS: LaneCounts = { matched: 0, judgeable: 0, involved: 0, noFight: 0, insufficient: 0 };
+
+export function analyzeLane(
+  games: readonly GameRecord[],
+  opponent: { id: string; league: string },
+  lane: Lane,
+  ours: LaneSet,
+  range: PatchRange,
+): LaneAnalysis {
+  const expected = expectedOpponentSet(games, opponent.id, lane, range);
+  const theirs = expected?.set ?? null;
+  if (!theirs) return { lane, ours, theirs, scope: "none", rows: [], counts: NO_COUNTS };
+
+  const result = resolveMatches(games, {
+    opponentId: opponent.id,
+    league: opponent.league,
+    lane,
+    ours,
+    theirs,
+    range,
+  });
+  const rows = sortEvidence(judgeMatches(result.matches, lane));
+  return {
+    lane,
+    ours,
+    theirs,
+    scope: result.scope,
+    rows,
+    counts: result.scope === "opponent" ? countMatches(rows) : NO_COUNTS,
+  };
+}

@@ -1,0 +1,93 @@
+import {
+  COMBAT_EVENT_TYPES,
+  EARLY_WINDOW_SECONDS,
+  type EarlyEvent,
+  type GameRecord,
+  type Lane,
+  type Side,
+} from "../model/game-record";
+import type { MatchedGame } from "./matching";
+
+/**
+ * involved: the opponent's jungler took part in a combat event in this lane.
+ * no_fight: the early data covers the whole window and shows no such event.
+ * insufficient: it cannot be judged (lane not confirmed, or the early data stops before the window ends).
+ */
+export type JudgementState = "involved" | "no_fight" | "insufficient";
+export type InsufficientReason = "lane" | "coverage";
+
+export interface Judgement {
+  state: JudgementState;
+  reason?: InsufficientReason;
+  /** The jungler's combat events in this lane inside the early window, oldest first. */
+  fights: EarlyEvent[];
+}
+
+export function isJungleFight(event: EarlyEvent, lane: Lane, opponentSide: Side): boolean {
+  return (
+    event.lane === lane &&
+    COMBAT_EVENT_TYPES.includes(event.type) &&
+    event.participants[opponentSide].includes("jungle")
+  );
+}
+
+export function judgeLane(
+  game: GameRecord,
+  opponentSide: Side,
+  lane: Lane,
+  windowSeconds: number = EARLY_WINDOW_SECONDS,
+): Judgement {
+  if (game.laneAssignment[lane] !== "confirmed") {
+    return { state: "insufficient", reason: "lane", fights: [] };
+  }
+  const fights = game.earlyEvents
+    .filter((event) => event.t <= windowSeconds && isJungleFight(event, lane, opponentSide))
+    .sort((a, b) => a.t - b.t);
+  if (fights.length > 0) return { state: "involved", fights };
+  const { fromSeconds, toSeconds } = game.earlyCoverage;
+  if (fromSeconds <= 0 && toSeconds >= windowSeconds) return { state: "no_fight", fights: [] };
+  return { state: "insufficient", reason: "coverage", fights: [] };
+}
+
+export interface JudgedMatch extends MatchedGame {
+  judgement: Judgement;
+}
+
+export function judgeMatches(matches: readonly MatchedGame[], lane: Lane): JudgedMatch[] {
+  return matches.map((match) => ({
+    ...match,
+    judgement: judgeLane(match.game, match.opponentSide, lane),
+  }));
+}
+
+export interface LaneCounts {
+  /** Finished games with the exact matchup. */
+  matched: number;
+  /** Matched games whose early game can be judged (involved + no fight). */
+  judgeable: number;
+  /** Judgeable games where the jungler took part. A game counts once however many fights it had. */
+  involved: number;
+  noFight: number;
+  insufficient: number;
+}
+
+export function countMatches(judged: readonly JudgedMatch[]): LaneCounts {
+  const involved = judged.filter((m) => m.judgement.state === "involved").length;
+  const noFight = judged.filter((m) => m.judgement.state === "no_fight").length;
+  const insufficient = judged.filter((m) => m.judgement.state === "insufficient").length;
+  return { matched: judged.length, judgeable: involved + noFight, involved, noFight, insufficient };
+}
+
+const STATE_ORDER: Record<JudgementState, number> = { involved: 0, no_fight: 1, insufficient: 2 };
+
+/** Evidence order: games with a jungler fight first (earliest fight first), then no fight, then the rest. */
+export function sortEvidence(judged: readonly JudgedMatch[]): JudgedMatch[] {
+  return [...judged].sort((a, b) => {
+    const byState = STATE_ORDER[a.judgement.state] - STATE_ORDER[b.judgement.state];
+    if (byState) return byState;
+    const aFirst = a.judgement.fights[0]?.t ?? Infinity;
+    const bFirst = b.judgement.fights[0]?.t ?? Infinity;
+    if (aFirst !== bFirst) return aFirst - bFirst;
+    return a.game.gameId.localeCompare(b.game.gameId);
+  });
+}
