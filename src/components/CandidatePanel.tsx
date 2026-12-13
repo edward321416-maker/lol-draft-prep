@@ -2,10 +2,12 @@ import type { Dispatch } from "react";
 import { useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { LaneAnalysis } from "../logic/analysis";
+import type { UsualPick } from "../logic/candidates";
 import { LANE_POSITIONS, type Lane, type Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { MIN_LEAD_GAMES, type LeadStat } from "../logic/laneLead";
+import type { LeadStat } from "../logic/laneLead";
+import { MIN_SAMPLE_GAMES } from "../logic/sample";
 import { setLabel, signed } from "./format";
 
 function candidateCount(t: Messages, analysis: LaneAnalysis) {
@@ -28,6 +30,7 @@ function candidateCount(t: Messages, analysis: LaneAnalysis) {
           {" "}
           / {counts.judgeable} {t.candidates.games(counts.judgeable)}
         </span>
+        {counts.judgeable < MIN_SAMPLE_GAMES && <span className="tag muted">{t.candidates.few}</span>}
       </span>
     ),
     note:
@@ -58,7 +61,7 @@ function LeadBlock({ analysis, lane, slot }: { analysis: LaneAnalysis; lane: Lan
       </div>
     );
   }
-  const few = stat.n < MIN_LEAD_GAMES;
+  const few = stat.n < MIN_SAMPLE_GAMES;
   const pool = lead.pool === "league" ? lead.league : copy.poolAll;
   const later = lead.at900;
   const laterText = later ? `${signed(later.mean)}${interval(t, later) ? ` · ${interval(t, later)}` : ""}` : null;
@@ -81,6 +84,16 @@ function LeadBlock({ analysis, lane, slot }: { analysis: LaneAnalysis; lane: Lan
   );
 }
 
+/** "Usual pick Rumble · 8 of 47 games", then who it is tied with or who comes next. */
+function usualText(t: Messages, lane: Lane, usual: UsualPick): string {
+  const name = (set: UsualPick["set"]) => setLabel(lane, set);
+  const head = t.candidates.usual(name(usual.set), usual.games, usual.total);
+  const tied = usual.others.filter((other) => other.games === usual.games);
+  if (tied.length > 0) return `${head} · ${t.candidates.usualTie(tied.map((other) => name(other.set)).join(", "))}`;
+  const next = usual.others[0];
+  return next ? `${head} · ${t.candidates.usualNext(`${name(next.set)} ${next.games}`)}` : head;
+}
+
 export function CandidatePanel({
   view,
   state,
@@ -96,6 +109,7 @@ export function CandidatePanel({
   const lane: Lane = state.lane;
   const laneState = state.lanes[lane];
   const theirs = view.current.theirs;
+  const usual = view.current.usual;
   const positions = LANE_POSITIONS[lane];
   const fixed = lane === "bot" ? laneState.fixed : undefined;
   const moving = positions.find((position) => position !== fixed) ?? positions[0]!;
@@ -104,8 +118,8 @@ export function CandidatePanel({
   return (
     <section className="panel candidate-panel" aria-labelledby="candidate-title">
       <h2 id="candidate-title">{t.candidates.title(t.lane[lane])}</h2>
-      <p className="scope">
-        {theirs ? t.candidates.against(setLabel(lane, theirs)) : "—"}
+      <p className="scope" data-testid="usual-pick">
+        {theirs && usual ? usualText(t, lane, usual) : theirs ? t.candidates.against(setLabel(lane, theirs)) : "—"}
         {fixed && heldChampion ? ` · ${t.candidates.fixedNote(heldChampion, t.position[fixed])}` : ""}
       </p>
 
@@ -183,7 +197,7 @@ export function CandidatePanel({
         })}
       </div>
       <p className="unit">
-        <strong>{t.candidates.unit}</strong>
+        <strong>{t.candidates.unit(t.conditions.windowName(state.window))}</strong>
       </p>
       {view.hasLeads && <p className="unit lead-unit">{t.candidates.lead.unit}</p>}
     </section>

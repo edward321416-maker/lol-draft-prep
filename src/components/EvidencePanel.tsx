@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type Ref } from "react";
 import { useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { JudgedMatch } from "../logic/judge";
-import { EARLY_WINDOW_SECONDS, type Lane } from "../model/game-record";
+import type { Lane } from "../model/game-record";
 import { formatClock } from "../logic/scenes";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
@@ -12,7 +12,7 @@ import { positionsTrackedFrom } from "../logic/positions";
 
 const STEP_MS = 1250;
 
-function verdictText(t: Messages, row: JudgedMatch, lane: Lane): string {
+function verdictText(t: Messages, row: JudgedMatch, lane: Lane, windowSeconds: number): string {
   const { judgement, game, opponentSide } = row;
   switch (judgement.state) {
     case "involved":
@@ -21,7 +21,7 @@ function verdictText(t: Messages, row: JudgedMatch, lane: Lane): string {
         ...new Set(judgement.fights.map((fight) => formatClock(fight.t))),
       ]);
     case "no_fight":
-      return t.evidence.verdict.noFight(formatClock(EARLY_WINDOW_SECONDS));
+      return t.evidence.verdict.noFight(formatClock(windowSeconds));
     case "insufficient":
       if (judgement.reason === "lane") {
         return game.laneAssignment[lane] === "swapped" ? t.evidence.verdict.laneSwapped : t.evidence.verdict.laneUnclear;
@@ -147,7 +147,7 @@ export function EvidencePanel({
                 )}
               </p>
               <p className="verdict" data-state={row.judgement.state}>
-                {verdictText(t, row, lane)}
+                {verdictText(t, row, lane, state.window)}
               </p>
               {trackedFrom > 0 && (
                 <p className="gap-band" data-testid="position-gap">

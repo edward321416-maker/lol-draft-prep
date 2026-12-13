@@ -24,7 +24,12 @@ export const ko: Messages = {
     patchFrom: "패치 범위",
     patchTo: "~",
     patchToAria: "패치 범위 끝",
-    earlyWindow: "초반 8분",
+    windowGroup: "정글러 구간",
+    windowLabel: "정글러 구간",
+    windowOption: (seconds) => `초반 ${seconds / 60}분`,
+    windowName: (seconds) => `${seconds / 60}분`,
+    windowHint:
+      "상대 정글러의 방문과 교전을 세는 게임 시계 구간입니다. 골드 리드는 10분과 15분 시점의 값이라 이 구간을 바꿔도 달라지지 않아요.",
   },
 
   position: {
@@ -39,14 +44,16 @@ export const ko: Messages = {
   versus: "vs",
 
   laneCard: {
-    unit: "상대 정글러 방문·교전",
+    unit: (window) => `상대 정글러 방문·교전 · 초반 ${window}`,
     pressure: "정글 압박",
+    pressureInterval: (low, high) => `95% ${low}–${high}%`,
+    pressureVerdict: { above: "리그보다 높음", below: "리그보다 낮음", inline: "리그와 비슷" },
     pressureValue: (n, total) => `${n} / ${total}세트`,
     pressureLeague: (percent) => `리그 ${percent}%`,
     pressureNone: "범위 안에 경기 없음",
     pressureFew: "표본 적음",
-    pressureTitle:
-      "패치 범위에서 상대가 치른 세트(이 라인이 확인된 세트) 중 초반 8분 안에 상대 정글러가 이 라인에 왔거나 교전한 세트의 비율입니다. 리그: 같은 리그 모든 팀의 같은 비율입니다.",
+    pressureTitle: (window) =>
+      `패치 범위에서 상대가 치른 세트(이 라인이 확인되고 초반 기록을 판정할 수 있는 세트) 중 초반 ${window} 안에 상대 정글러가 이 라인에 왔거나 교전한 세트의 비율입니다. 구간은 윌슨 95% 구간이고, "리그와 비슷"은 리그 비율이 이 구간 안에 있어 차이가 우연일 수 있다는 뜻입니다. 리그: 같은 리그 모든 팀의 같은 비율입니다.`,
     noGames: "표본 없음",
     notEnoughData: "기록 부족",
     judgeableOfMatched: (judgeable, matched) => `일치 ${matched}세트 중 ${judgeable}세트 판정`,
@@ -59,6 +66,10 @@ export const ko: Messages = {
   candidates: {
     title: (lane) => `${lane} 후보 비교`,
     against: (theirs) => `상대 ${theirs}`,
+    usual: (theirs, count, total) => `기준 픽 ${theirs} · ${total}세트 중 ${count}세트`,
+    usualTie: (others) => `${others}와 동률`,
+    usualNext: (others) => `다음: ${others}`,
+    few: "표본 적음",
     fixedNote: (champion, position) => `${position} ${champion} 고정`,
     slot: { 0: "A", 1: "B" },
     pick: (slot, position) => `후보 ${slot} ${position}`,
@@ -70,7 +81,7 @@ export const ko: Messages = {
     allUnjudgeable: (matched) => `일치 ${matched}세트 모두 초반 기록이 부족해요`,
     reference: (n) => `리그 참고 ${n}세트`,
     noReference: "같은 리그에도 이 구도의 경기가 없어요",
-    unit: "상대 정글러가 라인에 오거나 교전한 세트 / 초반을 판정할 수 있는 일치 세트",
+    unit: (window) => `초반 ${window} 안에 상대 정글러가 라인에 오거나 교전한 세트 / 초반을 판정할 수 있는 일치 세트`,
     holdLabel: "고정할 포지션",
     heldChampion: (position) => `고정 ${position}`,
     empty: "이 패치 범위에 상대가 치른 경기가 없어서 비교할 기준 픽이 없어요.",
@@ -84,7 +95,7 @@ export const ko: Messages = {
       few: "표본 적음",
       none: (pair) => `${pair} 경기 없음`,
       at900: (value) => `15분 ${value}`,
-      unit: "골드 리드: 후보에서 상대 기준 픽을 뺀 값입니다(바텀은 원딜 대 원딜). 양수면 후보가 앞섭니다.",
+      unit: "골드 리드: 후보에서 상대 기준 픽을 뺀 값입니다(바텀은 원딜 대 원딜). 양수면 후보가 앞서요. 10분·15분 시점의 값이라 정글러 구간을 바꿔도 달라지지 않아요.",
       title:
         "후보가 상대 기준 픽을 10분(게임 시계)에 얼마나 앞섰는지의 평균 골드 리드입니다(바텀은 원딜 대 원딜). 패치 범위에서 정확히 이 챔피언 조합이 만난 세트(어느 팀이든, 어느 진영이든)를 모았습니다. 기본은 상대의 리그이고 5세트 미만이면 모든 리그로 넓힙니다.",
     },
@@ -111,7 +122,7 @@ export const ko: Messages = {
     gameFacts: (blue, red, game, patch, league) => `${blue}(블루) vs ${red}(레드) · ${game}세트 · 패치 ${patch} · ${league}`,
     verdict: {
       involved: (champion, clocks) => `상대 정글러(${champion})가 ${clocks.join(", ")}에 라인에 오거나 교전했어요.`,
-      noFight: (window) => `초반 ${window} 동안 이 라인에서 정글 교전이 기록되지 않았어요.`,
+      noFight: (window) => `초반 ${window} 동안 이 라인에서 정글러의 방문이나 교전이 기록되지 않았어요.`,
       coverage: (until) => `초반 기록이 ${until}까지만 있어서, 교전이 없다고 판단할 수 없어요.`,
       laneUnclear: "이 세트는 라인 구도가 불명확해서 집계에서 뺐어요.",
       laneSwapped: "이 세트에서는 라인 스왑이 확인되어 집계에서 뺐어요.",

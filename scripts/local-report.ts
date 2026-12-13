@@ -4,7 +4,7 @@
 //
 //   DRAFT_PREP_DATA_DIR=<folder> npm run local:report -- [--season 16] [--from 16.1 --to 16.17] [--opponents "FlyQuest,LYON"]
 //
-// --season N takes every patch that starts with "N." in the data. Without --from/--to/--season the
+// --window 8|10 sets the jungler window in minutes (default 10). --season N takes every patch that starts with "N." in the data. Without --from/--to/--season the
 // app's default patch range (every patch of the newest season) is used.
 import { loadLocalGames } from "../server/localData.ts";
 import { analyzeLane } from "../src/logic/analysis.ts";
@@ -38,7 +38,10 @@ const from = option("from") ?? (season ? patches.find((patch) => patch.startsWit
 const to = option("to") ?? (season ? [...patches].reverse().find((patch) => patch.startsWith(`${season}.`)) : undefined);
 if (from) state = reduce(state, { type: "setRange", moved: "from", patch: from });
 if (to) state = reduce(state, { type: "setRange", moved: "to", patch: to });
+const windowOption = option("window");
+if (windowOption) state = reduce(state, { type: "setWindow", window: Number(windowOption) === 8 ? 480 : 600 });
 const range = state.range;
+const windowSeconds = state.window;
 
 const teams = listTeams(games);
 const wanted = (option("opponents") ?? "FlyQuest,LYON,Team Liquid Alienware,Shopify Rebellion,Disguised")
@@ -49,7 +52,7 @@ const label = (lane: Lane, set: LaneSet | null) =>
   set ? Object.values(lane === "bot" ? [set.adc, set.support] : [set[lane === "top" ? "top" : "mid"]]).join(" + ") : "-";
 
 console.log(`Records: ${games.length} (${loaded.skipped} skipped), ${teams.length} teams, ${patches.length} patches`);
-console.log(`Patch range: ${range.from} to ${range.to}`);
+console.log(`Patch range: ${range.from} to ${range.to}; jungler window: first ${windowSeconds / 60} min`);
 console.log("");
 console.log("| Opponent | Lane | Usual pick | Candidate A | A: matched / judgeable / involved | A: League reference | Candidate B | B: matched / judgeable / involved | B: League reference |");
 console.log("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
@@ -78,13 +81,13 @@ for (const name of wanted) {
     const laneState = opened.lanes[lane];
     deriveView(games, reduce(opened, { type: "selectLane", lane }));
     derivations += 1;
-    const pressure = lanePressure(games, team.id, team.league, lane, range);
-    const leads = laneState.slots.map((slot) => analyzeLane(games, { id: team.id, league: team.league }, lane, slot, range).lead);
+    const pressure = lanePressure(games, team.id, team.league, lane, range, windowSeconds);
+    const leads = laneState.slots.map((slot) => analyzeLane(games, { id: team.id, league: team.league }, lane, slot, range, windowSeconds).lead);
     newNumbers.push(
       `| ${team.name} | ${lane} | ${pressure.team.involved} / ${pressure.team.judged} (${percent(shareOf(pressure.team))}) | ${pressure.league.involved} / ${pressure.league.judged} (${percent(shareOf(pressure.league))}) | ${leadText(leads[0] ?? null)} | ${leadText(leads[1] ?? null)} |`,
     );
     const cells = laneState.slots.map((slot) => {
-      const analysis = analyzeLane(games, { id: team.id, league: team.league }, lane, slot, range);
+      const analysis = analyzeLane(games, { id: team.id, league: team.league }, lane, slot, range, windowSeconds);
       const { matched, judgeable, involved } = analysis.counts;
       const reference =
         analysis.scope === "league" ? `needed: ${analysis.rows.length} games` : analysis.scope === "none" ? "needed: none in league" : "no";

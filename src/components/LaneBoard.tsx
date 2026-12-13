@@ -4,8 +4,8 @@ import type { LaneAnalysis } from "../logic/analysis";
 import { LANES, type Lane } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { shareOf, type LanePressure } from "../logic/pressure";
-import { MIN_LEAD_GAMES } from "../logic/laneLead";
+import { describePressure, type LanePressure } from "../logic/pressure";
+import { MIN_SAMPLE_GAMES } from "../logic/sample";
 import { setLabel } from "./format";
 
 /** The numbers and the one-line note a lane card shows, from the opponent's own games only. */
@@ -38,15 +38,21 @@ export function laneSummary(
   };
 }
 
-/** How often the opponent's jungler came or fought in this lane over all its games, next to the league's share. */
-function Pressure({ pressure }: { pressure: LanePressure }) {
+const percent = (share: number) => Math.round(share * 100);
+
+/**
+ * How often the opponent's jungler came or fought in this lane over all its games, with a 95% interval,
+ * next to the league's share and whether the two really differ.
+ */
+function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; windowSeconds: number }) {
   const { t } = useI18n();
-  const { team, league } = pressure;
-  const leagueShare = shareOf(league);
+  const { team } = pressure;
+  const summary = describePressure(pressure);
+  const few = team.judged < MIN_SAMPLE_GAMES;
   return (
     <span
-      className={`lane-pressure${team.judged < MIN_LEAD_GAMES ? " few" : ""}`}
-      title={t.laneCard.pressureTitle}
+      className={`lane-pressure${few ? " few" : ""}`}
+      title={t.laneCard.pressureTitle(t.conditions.windowName(windowSeconds))}
       data-testid="lane-pressure"
     >
       <span className="pressure-label">{t.laneCard.pressure}</span>{" "}
@@ -55,8 +61,17 @@ function Pressure({ pressure }: { pressure: LanePressure }) {
       ) : (
         <>
           <strong>{t.laneCard.pressureValue(team.involved, team.judged)}</strong>
-          {team.judged < MIN_LEAD_GAMES && <span className="tag muted">{t.laneCard.pressureFew}</span>}
-          {leagueShare !== null && ` · ${t.laneCard.pressureLeague(Math.round(leagueShare * 100))}`}
+          {few && <span className="tag muted">{t.laneCard.pressureFew}</span>}
+          {summary.interval && (
+            <span className="pressure-interval">
+              {" "}
+              · {t.laneCard.pressureInterval(percent(summary.interval.low), percent(summary.interval.high))}
+            </span>
+          )}
+          {summary.leagueShare !== null && ` · ${t.laneCard.pressureLeague(percent(summary.leagueShare))}`}
+          {summary.verdict && (
+            <span className={`tag pressure-verdict ${summary.verdict}`}>{t.laneCard.pressureVerdict[summary.verdict]}</span>
+          )}
         </>
       )}
     </span>
@@ -95,9 +110,9 @@ export function LaneBoard({
             </span>
             <span className="lane-rate">
               {rate}
-              <small>{t.laneCard.unit}</small>
+              <small>{t.laneCard.unit(t.conditions.windowName(state.window))}</small>
             </span>
-            <Pressure pressure={view.pressures[lane]} />
+            <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} />
             <span className="lane-note">{note}</span>
           </button>
         );

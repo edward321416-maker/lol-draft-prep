@@ -27,7 +27,12 @@ export const en = {
     patchFrom: "Patches from",
     patchTo: "to",
     patchToAria: "Patches up to",
-    earlyWindow: "First 8 min of game clock",
+    windowGroup: "Jungler window",
+    windowLabel: "Jungler window",
+    windowOption: (seconds: number) => `First ${seconds / 60} min`,
+    windowName: (seconds: number) => `${seconds / 60} min`,
+    windowHint:
+      "The first minutes of game clock in which the opponent jungler's visits and fights are counted. Gold leads are snapshots at 10:00 and 15:00 and do not change with it.",
   },
 
   position: {
@@ -42,14 +47,16 @@ export const en = {
   versus: "vs",
 
   laneCard: {
-    unit: "Opponent jungler came or fought",
+    unit: (window: string) => `Opponent jungler came or fought · first ${window}`,
     pressure: "Jungler pressure",
+    pressureInterval: (low: number, high: number) => `95% ${low}–${high}%`,
+    pressureVerdict: { above: "above league", below: "below league", inline: "in line with league" },
     pressureValue: (n: number, total: number) => `${n} / ${total} games`,
     pressureLeague: (percent: number) => `league ${percent}%`,
     pressureNone: "no games in range",
     pressureFew: "few games",
-    pressureTitle:
-      "Share of the opponent's games in the patch range (this lane confirmed) in which its jungler came to the lane or fought there in the first 8 minutes. League: the same share for every team of the league.",
+    pressureTitle: (window: string) =>
+      `Share of the opponent's games in the patch range (this lane confirmed, early data judgeable) in which its jungler came to the lane or fought there in the first ${window}. The interval is a Wilson 95% interval; "in line with league" means the league's share lies inside it, so the gap may be noise. League: the same share for every team of the league.`,
     noGames: "No games",
     notEnoughData: "Not enough data",
     judgeableOfMatched: (judgeable: number, matched: number) => `${judgeable} of ${matched} judgeable`,
@@ -62,6 +69,11 @@ export const en = {
   candidates: {
     title: (lane: string) => `${lane} candidates`,
     against: (theirs: string) => `Opponent plays ${theirs}`,
+    usual: (theirs: string, count: number, total: number) =>
+      `Usual pick ${theirs} · ${count} of ${total} ${total === 1 ? "game" : "games"}`,
+    usualTie: (others: string) => `tied with ${others}`,
+    usualNext: (others: string) => `next: ${others}`,
+    few: "few games",
     fixedNote: (champion: string, position: string) => `${champion} held as ${position}`,
     slot: { 0: "A", 1: "B" },
     pick: (slot: string, position: string) => `Candidate ${slot} ${position}`,
@@ -74,7 +86,8 @@ export const en = {
     allUnjudgeable: (matched: number) => `Not enough early data in ${matched} ${matched === 1 ? "game" : "games"}`,
     reference: (n: number) => `League reference: ${n} ${n === 1 ? "game" : "games"}`,
     noReference: "No game in the league has this exact matchup",
-    unit: "Opponent jungler came to the lane or fought / matched games whose early game can be judged",
+    unit: (window: string) =>
+      `Opponent jungler came to the lane or fought in the first ${window} / matched games whose early game can be judged`,
     holdLabel: "Hold fixed",
     heldChampion: (position: string) => `Held ${position}`,
     empty: "The opponent has no finished games in these patches, so there is no usual pick to compare against.",
@@ -88,7 +101,7 @@ export const en = {
       few: "few games",
       none: (pair: string) => `No games with ${pair}`,
       at900: (value: string) => `At 15:00 ${value}`,
-      unit: "Gold lead: the candidate minus the opponent's usual pick (ADC against ADC in the bot lane); plus means the candidate is ahead.",
+      unit: "Gold lead: the candidate minus the opponent's usual pick (ADC against ADC in the bot lane); plus means the candidate is ahead. It is a snapshot at 10:00 and 15:00, whatever the jungler window is.",
       title:
         "Mean gold lead of the candidate over the opponent's usual pick (ADC against ADC in the bot lane) at 10:00 of game clock, from games with exactly this pair of champions (any team, either side) in the patch range. The pool is the opponent's league; with fewer than 5 games it widens to all leagues.",
     },
@@ -119,7 +132,7 @@ export const en = {
         clocks.length === 1
           ? `Opponent jungler (${champion}) came to the lane or fought there at ${clocks[0]}.`
           : `Opponent jungler (${champion}) came to the lane or fought there ${clocks.length} times: ${clocks.join(", ")}.`,
-      noFight: (window: string) => `No jungler fight recorded in this lane in the first ${window}.`,
+      noFight: (window: string) => `No jungler visit or fight recorded in this lane in the first ${window}.`,
       coverage: (until: string) =>
         `Not enough early data: this game is recorded only up to ${until}, so a missing fight proves nothing.`,
       laneUnclear: "Lane assignment is unclear for this game, so it is left out of the count.",

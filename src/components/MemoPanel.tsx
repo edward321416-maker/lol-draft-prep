@@ -62,6 +62,7 @@ export function MemoPanel({
       sourceKind,
       opponent: { id: view.opponent.id, name: view.opponent.name, league: view.opponent.league },
       range: state.range,
+      window: state.window,
       lane,
       ours: view.ours[lane],
       theirs: view.current.theirs ?? {},

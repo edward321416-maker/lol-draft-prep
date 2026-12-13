@@ -1,5 +1,6 @@
 import type { Dispatch } from "react";
 import { useI18n } from "../i18n";
+import { WINDOW_OPTIONS } from "../model/game-record";
 import { groupByLeague } from "../logic/teams";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
@@ -62,7 +63,22 @@ export function ConditionsBar({
           ))}
         </select>
       </div>
-      <span className="context-time">{t.conditions.earlyWindow}</span>
+      <div className="field window-field" role="group" aria-label={t.conditions.windowGroup} title={t.conditions.windowHint}>
+        <span>{t.conditions.windowLabel}</span>
+        <div className="hold-position">
+          {WINDOW_OPTIONS.map((seconds) => (
+            <button
+              key={seconds}
+              type="button"
+              className="chip"
+              aria-pressed={state.window === seconds}
+              onClick={() => dispatch({ type: "setWindow", window: seconds })}
+            >
+              {t.conditions.windowOption(seconds)}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
