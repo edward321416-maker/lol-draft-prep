@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The browser installed by `npm run e2e:install` lives in node_modules, not in a user-wide cache.
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
+// The browser installed by `npm run e2e:install` lives in node_modules, not in a user-wide cache,
+// so a PLAYWRIGHT_BROWSERS_PATH set elsewhere in the shell must not redirect these runs.
+process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
 
 const port = 4179;
 
