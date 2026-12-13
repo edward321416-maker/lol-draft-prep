@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { championName } from "../champions/catalog";
 import { OFFLINE_DEMO } from "../demo";
 import { en, type Messages } from "./en";
 import { ko } from "./ko";
@@ -51,4 +52,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
 export function useI18n(): I18nValue {
   return useContext(I18nContext);
+}
+
+/** Champion names as the coach reads them: the Korean name for a listed champion in Korean, the record's name otherwise. */
+export function useChampionName(): (name: string) => string {
+  const { locale } = useI18n();
+  return useCallback((name: string) => championName(locale, name), [locale]);
 }

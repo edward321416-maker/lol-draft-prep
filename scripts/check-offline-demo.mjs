@@ -80,6 +80,9 @@ check(
   "carries the warning that blocked browser storage loses memos on reload, in English and Korean",
   html.includes("disappear when you reload or close the page") && html.includes("새로고침하거나 창을 닫으면"),
 );
+const inlineImages = (html.match(/data:image\/png;base64,/g) ?? []).length;
+check("holds the champion portraits and the map as inline images (no image is loaded from a path)", inlineImages >= 30 && !/["'`(]\/?assets\/[\w.-]+\.(?:png|jpe?g|webp|svg)/.test(html), `${inlineImages} inline images`);
+check("names the image source and the rights holder, in English and Korean", /Data Dragon/.test(html) && html.includes("the rights belong to Riot Games") && html.includes("권리는 Riot Games에 있어요"));
 check("carries the Riot Games notice", /isn't endorsed by Riot Games/.test(html));
 
 const bytes = statSync(path.resolve(file)).size;

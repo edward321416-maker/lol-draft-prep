@@ -1,23 +1,24 @@
 import { useEffect, useState, type Dispatch, type Ref } from "react";
-import { useI18n } from "../i18n";
+import { useChampionName, useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { JudgedMatch } from "../logic/judge";
-import type { Lane } from "../model/game-record";
+import { LANE_POSITIONS, otherSide, type Lane, type LaneSet } from "../model/game-record";
 import { formatClock } from "../logic/scenes";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { gameOptionLabel, sceneParticipants, sceneTitle, setLabel, teamsLabel } from "./format";
+import { Face, LaneSetFaces } from "./Face";
+import { gameOptionLabel, sceneParticipants, sceneTitle, teamsLabel } from "./format";
 import { MatchMap } from "./MatchMap";
 import { positionsTrackedFrom } from "../logic/positions";
 
 const STEP_MS = 1250;
 
-function verdictText(t: Messages, row: JudgedMatch, lane: Lane, windowSeconds: number): string {
+function verdictText(t: Messages, nameOf: (name: string) => string, row: JudgedMatch, lane: Lane, windowSeconds: number): string {
   const { judgement, game, opponentSide } = row;
   switch (judgement.state) {
     case "involved":
       // A kill row next to a fight is the same moment: list each second once.
-      return t.evidence.verdict.involved(game.teams[opponentSide].champions.jungle, [
+      return t.evidence.verdict.involved(nameOf(game.teams[opponentSide].champions.jungle), [
         ...new Set(judgement.fights.map((fight) => formatClock(fight.t))),
       ]);
     case "no_fight":
@@ -30,6 +31,19 @@ function verdictText(t: Messages, row: JudgedMatch, lane: Lane, windowSeconds: n
   }
 }
 
+/** The champions the game's two sides played in the lane. */
+function gameSet(row: JudgedMatch, lane: Lane, side: "opponent" | "candidate"): LaneSet {
+  const teamSide = side === "opponent" ? row.opponentSide : otherSide(row.opponentSide);
+  const set: LaneSet = {};
+  for (const position of LANE_POSITIONS[lane]) set[position] = row.game.teams[teamSide].champions[position];
+  return set;
+}
+
+/**
+ * The evidence game of the open lane and candidate: where it comes from (the opponent's own game, or another team's game
+ * from the same league as a reference), the map at the open scene, the key moments, and the playback. The game list says
+ * when the jungler first got involved in each game; the map's badge says which scene is open: they are different times.
+ */
 export function EvidencePanel({
   view,
   state,
@@ -42,6 +56,7 @@ export function EvidencePanel({
   headingRef: Ref<HTMLHeadingElement>;
 }) {
   const { t } = useI18n();
+  const nameOf = useChampionName();
   const { rows, row, scenes, scene, missing } = view.evidence;
   const lane = state.lane;
   const [playing, setPlaying] = useState(false);
@@ -84,8 +99,10 @@ export function EvidencePanel({
   };
 
   const emptyText = view.current.theirs ? t.evidence.emptyNone : t.evidence.emptyNoPick;
-  const referenceTeams = row ? teamsLabel(row.game, t.versus) : "";
   const trackedFrom = row ? positionsTrackedFrom(row.game) : 0;
+  const reference = row?.scope === "league";
+  const firstFight = row?.judgement.state === "involved" ? row.judgement.fights[0] : undefined;
+  const opponent = view.opponent?.name ?? "";
 
   return (
     <section className="panel evidence" aria-labelledby="evidence-title">
@@ -118,37 +135,46 @@ export function EvidencePanel({
       )}
 
       {!row ? (
-        <div className="empty">{emptyText}</div>
+        <div className="empty-state">{emptyText}</div>
       ) : (
         <>
           <div className="evidence-grid">
-            <MatchMap
-              game={row.game}
-              lane={lane}
-              scene={scene}
-              opponentSide={row.opponentSide}
-              trackedFrom={trackedFrom}
-            />
-            <div className="timeline">
-              <h3>{setLabel(lane, view.current.ours)} {t.versus} {setLabel(lane, view.current.theirs)}</h3>
-              {row.scope === "league" && (
+            <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} trackedFrom={trackedFrom} />
+            <div className={`timeline ${reference ? "reference" : "own"}`} data-scope={row.scope}>
+              <div className="source-row">
+                <span className={`source-tag ${reference ? "reference" : "own"}`} data-testid="source-tag">
+                  {reference ? t.scene.sourceReference : t.scene.sourceOwn}
+                </span>
+                <span className="source-count">
+                  {reference
+                    ? t.scene.referenceCount(opponent, view.current.counts.matched, rows.length)
+                    : t.scene.ownCount(view.current.counts.judgeable)}
+                </span>
+              </div>
+              <h3 className="game-title">{teamsLabel(row.game, t.versus)}</h3>
+              {reference && (
                 <p className="similar" data-testid="league-reference">
-                  {t.evidence.referenceLine(referenceTeams, row.game.patch)}
+                  {t.evidence.referenceLine(teamsLabel(row.game, t.versus), row.game.patch)}
                 </p>
               )}
-              {row.scope === "league" && <p className="facts">{t.evidence.referenceNote}</p>}
+              {reference && <p className="facts">{t.evidence.referenceNote}</p>}
               <p className="facts">
-                {t.evidence.gameFacts(
-                  row.game.teams.blue.name,
-                  row.game.teams.red.name,
-                  row.game.gameNumber,
-                  row.game.patch,
-                  row.game.league,
-                )}
+                {t.evidence.gameFacts(row.game.teams.blue.name, row.game.teams.red.name, row.game.gameNumber, row.game.patch, row.game.league)}
               </p>
+              <div className="combos">
+                <LaneSetFaces lane={lane} set={gameSet(row, lane, "candidate")} tone="ours" size={44} />
+                <span className="vs">{t.versus}</span>
+                <LaneSetFaces lane={lane} set={gameSet(row, lane, "opponent")} tone={reference ? "reference" : "theirs"} size={44} />
+              </div>
               <p className="verdict" data-state={row.judgement.state}>
-                {verdictText(t, row, lane, state.window)}
+                {verdictText(t, nameOf, row, lane, state.window)}
               </p>
+              <div className="moments-head">
+                <h4>{t.scene.keyEvents(t.lane[lane])}</h4>
+                <span className="first-involvement" data-testid="first-involvement-time">
+                  {t.scene.firstInvolvement} <time>{firstFight ? formatClock(firstFight.t) : "—"}</time>
+                </span>
+              </div>
               {trackedFrom > 0 && (
                 <p className="gap-band" data-testid="position-gap">
                   {t.timeline.gapBand(formatClock(trackedFrom))}
@@ -159,18 +185,19 @@ export function EvidencePanel({
               ) : (
                 <div className="event-list" role="group" aria-label={t.timeline.group}>
                   {scenes.map((entry, index) => {
-                    const names = sceneParticipants(t, row.game, row.opponentSide, entry);
+                    const names = sceneParticipants(t, row.game, row.opponentSide, entry, nameOf);
+                    const current = scene?.eventIndex === entry.eventIndex;
                     return (
                       <button
                         key={entry.eventIndex}
                         type="button"
                         className={`event${entry.engages ? " engage" : ""}`}
-                        aria-pressed={scene?.eventIndex === entry.eventIndex}
+                        aria-pressed={current}
                         data-time={entry.event.t}
                         onClick={() => pick(index)}
                       >
                         <time>{formatClock(entry.event.t)}</time>
-                        <span>
+                        <span className="event-body">
                           <strong>
                             {sceneTitle(t, entry)}
                             {entry.engages && entry.event.type !== "gank" && <span className="tag">{t.timeline.jungleTag}</span>}
@@ -179,9 +206,13 @@ export function EvidencePanel({
                             ) : (
                               entry.event.t < trackedFrom && <span className="tag muted">{t.timeline.snapshotTag}</span>
                             )}
+                            {current && <span className="tag current">{t.scene.currentScene}</span>}
                           </strong>
                           {names && <small>{names}</small>}
                         </span>
+                        {entry.engages && (
+                          <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={34} tone="theirs" decorative />
+                        )}
                       </button>
                     );
                   })}

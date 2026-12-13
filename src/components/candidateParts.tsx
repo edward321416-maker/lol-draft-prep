@@ -1,5 +1,5 @@
 import type { Dispatch } from "react";
-import { useI18n } from "../i18n";
+import { useChampionName, useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { LaneAnalysis } from "../logic/analysis";
 import type { UsualPick } from "../logic/candidates";
@@ -7,7 +7,8 @@ import type { LaneLeadResult, LeadStat } from "../logic/laneLead";
 import { MIN_SAMPLE_GAMES } from "../logic/sample";
 import { LANE_POSITIONS, type Lane, type Position } from "../model/game-record";
 import type { Action, LaneState } from "../state/app";
-import { setLabel, signed } from "./format";
+import { Face } from "./Face";
+import { setLabel, signed, type NameOf } from "./format";
 
 /** Which position a lane's candidates change, which one is held, and the held champion. */
 export function laneControls(lane: Lane, laneState: LaneState) {
@@ -19,8 +20,8 @@ export function laneControls(lane: Lane, laneState: LaneState) {
 }
 
 /** "Usual pick Rumble · 8 of 47 games", then who it is tied with or who comes next. */
-export function usualText(t: Messages, lane: Lane, usual: UsualPick): string {
-  const name = (set: UsualPick["set"]) => setLabel(lane, set);
+export function usualText(t: Messages, lane: Lane, usual: UsualPick, nameOf?: NameOf): string {
+  const name = (set: UsualPick["set"]) => setLabel(lane, set, nameOf);
   const head = t.candidates.usual(name(usual.set), usual.games, usual.total);
   const tied = usual.others.filter((other) => other.games === usual.games);
   if (tied.length > 0) return `${head} · ${t.candidates.usualTie(tied.map((other) => name(other.set)).join(", "))}`;
@@ -97,8 +98,9 @@ function LeadRow({
   testId: string;
 }) {
   const { t } = useI18n();
+  const nameOf = useChampionName();
   const copy = t.candidates.lead;
-  const pair = copy.pair(lead.champions[0], lead.champions[1]);
+  const pair = copy.pair(nameOf(lead.champions[0]), nameOf(lead.champions[1]));
   const stat = lead.at600;
   const slotMark = shared ? null : (
     <span className="slot" aria-hidden="true">
@@ -214,6 +216,7 @@ export function HoldControls({
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
+  const nameOf = useChampionName();
   const { positions, fixed, heldChampion } = laneControls("bot", laneState);
   if (!fixed) return null;
   return (
@@ -239,7 +242,7 @@ export function HoldControls({
       >
         {pools[fixed].map((champion) => (
           <option key={champion} value={champion}>
-            {champion}
+            {nameOf(champion)}
           </option>
         ))}
       </select>
@@ -267,6 +270,7 @@ export function CandidateCard({
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
+  const nameOf = useChampionName();
   const { moving } = laneControls(lane, laneState);
   const active = laneState.active === slot;
   const other = laneState.slots[slot === 0 ? 1 : 0][moving];
@@ -278,6 +282,7 @@ export function CandidateCard({
         <span className="slot" aria-hidden="true">
           {t.candidates.slot[slot]}
         </span>
+        {current && <Face name={current} position={moving} size={44} tone="ours" decorative />}
         <select
           aria-label={t.candidates.pick(t.candidates.slot[slot], t.position[moving])}
           value={current}
@@ -285,7 +290,7 @@ export function CandidateCard({
         >
           {pools[moving].map((champion) => (
             <option key={champion} value={champion} disabled={champion === other}>
-              {champion}
+              {nameOf(champion)}
             </option>
           ))}
         </select>

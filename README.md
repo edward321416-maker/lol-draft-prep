@@ -2,13 +2,17 @@
 
 A pre-draft lane scouting tool for League of Legends coaches, built for the Cloud9 × JetBrains "Sky's The Limit" Hackathon 2026 (Category 2: Macro Scouting & Draft Management).
 
-A Cloud9 coach picks the opponent and a patch range, compares the top, mid and bot lane matchups side by side, swaps the champions Cloud9 is considering, and opens the games with that exact matchup to see **when and how the opponent's jungler got involved in that lane in the first 10 minutes (8 on request)**. A draft memo keeps the conclusion tied to its evidence: the game, the game time and both champion sets.
+A Cloud9 coach picks the opponent and a patch range, compares the top, mid and bot lane matchups side by side, swaps the champions Cloud9 is considering, carries a lane to a **ban-pick board** where the candidates can be previewed, confirmed and undone, and opens the games with that exact matchup to see **when and how the opponent's jungler got involved in that lane in the first 10 minutes (8 on request)**. A draft memo keeps the conclusion tied to its evidence: the game, its source, the scene time and both champion sets. Champions are shown with their Riot Data Dragon portrait and name (Korean or English).
 
 > Cloud9 Draft Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
 
 **GRID data is not included in this repository.** It is licensed for the hackathon only. The app ships with virtual games (invented teams and leagues, real champion names) and can read derived records from a local folder you point it at; see [Use a local derived-data folder](#use-a-local-derived-data-folder).
 
-![Lane scouting with the bot lane open on a 3:42 tower dive](docs/screenshots/01-initial-1440x900.png)
+| Lane compare (where the app opens) | Ban-pick board | Match Scene |
+| --- | --- | --- |
+| ![Lane compare](docs/screenshots/ko/01-lane-compare-1440x900.png) | ![Ban-pick board](docs/screenshots/ko/02-ban-pick-board-1440x900.png) | ![Match Scene](docs/screenshots/ko/03-match-scene-1440x900.png) |
+
+Korean captures of the virtual games at 1440×900; English ones and the 1280, 820 and 390 widths are in [`docs/screenshots/`](docs/screenshots/).
 
 ## Run it
 
@@ -28,28 +32,48 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Unit tests (Vitest) |
 | `npm run e2e:install` | Installs Chromium for Playwright **inside `node_modules`** (once) |
-| `npm run test:e2e` | The end-to-end flow and the screen checks (row alignment, text size and contrast, no sideways scrolling; English and Korean at 1440, 1280 and 390 px); builds the app and serves it on port 4179 |
-| `npm run screenshots` | Re-creates `docs/screenshots/` (English) and `docs/screenshots/ko/` (Korean) from the virtual data, at 1440×900, 1280×720 and 390×844 |
+| `npm run test:e2e` | The end-to-end flows (English and Korean) and the screen checks (row alignment, text size and contrast, no sideways scrolling, the board's layout; at 1440, 1280, 820 and 390 px); builds the app and serves it on port 4179 |
+| `npm run screenshots` | Re-creates `docs/screenshots/` (English) and `docs/screenshots/ko/` (Korean) from the virtual data: the three screens at 1440×900, 1280×720, 820×1000 and 390×844 |
 | `npm run demo:build -- <file.html>` | Builds the offline demo: one self-contained HTML file with the app and the virtual games (see [Offline demo](#offline-demo)) |
 | `npm run demo:check -- <file.html>` | Scans a demo file: no source map, no outside address or network API, no local path, setting, secret or provider data |
 | `npm run demo:verify` | Builds a demo in a temporary folder, scans it, opens it from the disk with the network blocked, and opens it inside `<iframe sandbox="allow-scripts">` served from localhost (add `-- --file <demo.html> [--shots <folder>]` to test an existing one and write Korean captures) |
 | `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
-| `npm run design:compare` | Builds the app and measures the three layouts on the virtual games; writes `docs/design-candidates/` |
 | `npm run local:report` | With `DRAFT_PREP_DATA_DIR` set: prints matched / judgeable / involved counts for chosen opponents with the app's default candidates (counts only) |
 | `npm run local:shots -- <folder>` | With `DRAFT_PREP_DATA_DIR` set: screenshots of the app on the local records, written to a folder **outside** the repository |
 
-## What the screen shows
+## What the screens show
 
-- **Three lanes side by side.** Top, mid and bot are three equal columns in a fixed order (top and mid 1v1, bot ADC + support 2v2). Each column shows the opponent's usual pick in that lane with its share of their games, the opponent's **jungler pressure** over all its games in the range next to the league's share, and both candidates, so all six can be compared without switching lanes. A one-sentence **edge line** says which candidate the gold lead favours and how much that is worth, or why it says nothing (fewer than five games, the same ADC in both).
-- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes. Each candidate card says what its count counts, for example "**1 / 3** games · their jungler came" over "Harbor Hawks games with this exact matchup", and "View games" (or the lane's head) opens that lane's scenes below. The rows of the three columns line up: usual pick, pressure, candidate A, candidate B, gold lead, edge line.
-- **Gold lead, a control group.** Under the two cards, a dashed block shows the **gold lead at 10:00** from games by *any* team with that champion pair. That is a different population from the opponent's own games above it, and the block says so ("N games by any team · Harbor League"). When both bot candidates have the same ADC, the block is **one shared ADC row** ("one number for both candidates"), not one number per support. The edge line only compares two leads that come from the same game set, so a lead from the league is never set against one from all leagues.
-- **Folded details.** The 95% intervals (pressure and gold lead) and the 15:00 values are behind one switch under the columns ("Show intervals and 15:00"), for every lane at once.
-- **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so. Two times are on this screen and mean different things: the game list says when the jungler **first got involved** in that game ("Jungler first involved 3:42"), and the badge on the map says which **scene** is open ("Scene 4:18").
-- **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game (with its source: the opponent's own game or a League reference), the patch range, the jungler window and the scene time. Reopening a memo restores all of them, even after the candidates, range or window were changed, and never edits the saved memo.
+The app has three screens, reached from the tabs under the header and from buttons that carry the lane and its two candidates along. Everything the coach chose (opponent, patches, 8 or 10 minutes, candidates, picks, bans, the chooser's filter, the opened game and scene) is kept while moving between them.
+
+### Lane compare (where the app opens)
+
+- **Three lanes side by side.** Top, mid and bot are three equal columns in a fixed order (top and mid 1v1, bot ADC + support 2v2). Each column shows the opponent's usual pick in that lane with its portrait and its share of their games, the opponent's **jungler pressure** over all its games in the range as a bar next to the league's share, and both candidates, so all six can be compared without switching lanes. A one-sentence **edge line** says which candidate the gold lead favours and how much that is worth, or why it says nothing (fewer than five games, the same ADC in both, two different game sets).
+- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes. Each candidate card says what its count counts, for example "**1 / 3** games · their jungler came" over "Harbor Hawks games with this exact matchup". The rows of the three columns line up: usual pick, pressure, candidate A, candidate B, gold lead, edge line, buttons.
+- **Gold lead, a control group.** Under the two cards, a dashed block shows the **gold lead at 10:00** from games by *any* team with that champion pair. That is a different population from the opponent's own games above it, and the block says so ("N games by any team · Harbor League"). When both bot candidates have the same ADC, the block is **one shared ADC row**, not one number per support. The edge line only compares two leads that come from the same game set, so a lead from the league is never set against one from all leagues.
+- **Folded details.** The 95% intervals (pressure and gold lead) and the 15:00 values are behind one switch under the columns, for every lane at once.
+- **Buttons per column.** "Review Bot draft" opens the board on that lane's slot; "Bot scenes" opens the match scene of that lane.
+
+### Ban-pick board (one set)
+
+- **Two teams and the slot under review.** Our five picks and five bans on the left, the opponent's on the right, and in the middle the slot under review: the lane's two candidates with the same counts as the lane compare, a **preview**, and the evidence summary. The opponent's side is its usual picks, the very baseline the lane compare measures against (plus its usual jungler), so the two screens always agree on who the candidates play against.
+- **Preview is not a pick.** Switching between candidate A and B, or putting another champion into a candidate, only changes the preview. A pick changes only when **Confirm** is pressed; **Undo** takes the last change to picks or bans back, one at a time, and a confirmed pick can be released from its row.
+- **Choose by position and name.** The position tabs are the slots (top, jungle, mid, ADC, support); choosing one selects that lane and, in the bot lane, makes the other position the held one (or the champion already confirmed for it). The search matches English and Korean names. A click puts the champion into the active candidate, or bans it for us or for them, depending on the chooser's mode.
+- **No duplicates, and the reason is shown.** A champion cannot be picked twice, banned twice, or banned and picked: the opponent's picks, our picks in another slot, bans of either team, and the other candidate are refused, and a team's sixth ban is refused. Such champions are hidden until "Also show champions that cannot be chosen" is ticked; then each carries its reason, and a candidate that is banned or taken says so next to a Confirm button that will not confirm it.
+- **Picks and bans stay only while the page is open** and a new opponent starts a new draft. Several sets of a series (fearless draft) are a later step.
+
+### Match Scene
+
+- **The evidence game of the open lane and candidate**, with its source in the title, the numbers and the memo: **Opponent's game** (the opponent's own games, counted) or **League reference** (another team's game from the opponent's league with the same champions, used when the opponent has 0 games of its own; the opponent's count stays 0 and the reference count is shown beside it). Two times are on this screen and mean different things: the **first involvement** ("Jungler first involved 3:42") belongs to the game, and the badge on the map says which **scene** is open ("Current scene 4:18").
+- **The map** is the Summoner's Rift minimap with a portrait at each position recorded at the open moment, and nothing else: a player the data did not place is listed as not observed, and nothing is drawn between two moments. Portraits that would cover each other are fanned apart a little, with a dot and a line left at the recorded point.
+- **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game (with its source), the patch range, the jungler window and the scene time. Reopening a memo restores all of them, even after the candidates, range or window were changed, and never edits the saved memo. The board's picks and bans are not part of a memo.
 
 Positions are drawn for the players named in an event; the others who were observed are dimmed. Some providers track movement only from a given game-clock second on (GRID: about 2:00). Before that second the timeline shows a hatched "no tracked movement" band, a scene inside it is tagged "Single snapshot", and a lane with no event says so on the map instead of drawing nothing. A record can state the second itself with `earlyCoverage.positionsFromSeconds`; without it the app assumes 120 for provider `grid` and 0 for everything else (`src/logic/positions.ts`).
 
-Everything is operable from the keyboard. On narrow screens the lane columns stack, then the evidence and the memo follow. The layout was chosen from three real candidates; the comparison, its numbers and its limits are in [`docs/design-candidates/`](docs/design-candidates/README.md), and the other two stay reachable with `?layout=a` and `?layout=b`. The UI is English; a Korean locale is available from the button in the header (all strings live in `src/i18n/`).
+### Portraits, names and the dark theme
+
+Champions are drawn with their Riot Games **Data Dragon 16.20.1** portrait and name (`src/champions/`, `src/assets/ddragon/`); the Korean UI uses the Korean names. A champion that has no portrait (10 of the 34 in the virtual games have none) or whose image fails to load is drawn as its first letters and keeps its name and role in text. Records carry display names, so a champion is found by that exact name, then by its Data Dragon id; mapping by Riot's numeric champion key needs records that carry it. The image rights belong to Riot Games and are not covered by the MIT licence; the screens carry the image source, the rights note and the Riot notice in the footer.
+
+Everything is operable from the keyboard, and each screen change puts the focus on its heading. Text is never below 12px and never below 4.5:1 contrast (a test measures it in English and Korean at 1440, 1280, 820 and 390 px). At 1440 and 1280 the board shows both teams and the centre at once; at 820 the centre comes first and the teams sit side by side under it; at 390 everything is one column. The UI is English; a Korean locale is available from the button in the header (all strings live in `src/i18n/`).
 
 ## How the numbers work
 
@@ -108,7 +132,9 @@ One record is one game: game id and source ids, league, patch, game number in th
 
 ```
 src/model/      game record types
-src/logic/      pure, unit-tested functions: matching, league reference, judging, counts, candidates, scenes
+src/logic/      pure, unit-tested functions: matching, league reference, judging, counts, candidates, scenes, draft rules, marker spreading
+src/champions/  champion catalog (names in both languages, Data Dragon ids) and the portrait loader
+src/assets/     Riot Data Dragon portraits and the minimap (see src/assets/ddragon/README.md)
 .junie/         working rules for JetBrains Junie in this project
 src/data/       data sources (fixtures and local), schema validation, the virtual games
 src/state/      reducer and derived view
@@ -123,15 +149,17 @@ scripts/        local reports, the offline demo's build, scan and verification
 
 ## Offline demo
 
-`npm run demo:build -- <file.html>` writes **one HTML file** that holds the app and the virtual games. Double-click it: it opens from the disk (`file://`) in a browser with no server, no install and no network. It uses the same code as the app, with three differences: it never asks a server for local data, it keeps memos and the language choice under names of their own (`cloud9-draft-prep.demo.memos.v1`, `cloud9-draft-prep.demo.locale`) so it never reads or changes what the app itself saved, and the footer says it is the offline demo.
+`npm run demo:build -- <file.html>` writes **one HTML file** (about 1.5 MiB: the portraits and the map are inside it as inline images) that holds the app and the virtual games. Double-click it: it opens from the disk (`file://`) in a browser with no server, no install and no network. It uses the same code as the app, with three differences: it never asks a server for local data, it keeps memos and the language choice under names of their own (`cloud9-draft-prep.demo.memos.v1`, `cloud9-draft-prep.demo.locale`) so it never reads or changes what the app itself saved, and the footer says it is the offline demo.
 
-`npm run demo:check -- <file.html>` scans the file (no source map, no tag that loads anything, no absolute address except XML names and React's error-help text, no `fetch` or other network API, no local path, setting or secret, no provider data) and `npm run demo:verify` also opens it from the disk with every network request blocked and walks the main flow: candidates, 8 / 10 minutes, League reference, timeline, saving and reopening a memo, Korean, reload, and that a saved value under the app's usual keys is left exactly as it was.
+`npm run demo:check -- <file.html>` scans the file (no source map, no tag that loads anything, no absolute address except XML names and React's error-help text, no `fetch` or other network API, no local path, setting or secret, no provider data) and `npm run demo:verify` also opens it from the disk with every network request blocked and walks the main flow: lane compare, candidates, 8 / 10 minutes, the board (preview, confirm, ban), League reference, scene, saving and reopening a memo, back to the board, Korean, reload, and that a saved value under the app's usual keys is left exactly as it was.
 
-**Restricted frames.** "Save memo" is a plain button, not a form submission. A frame with `sandbox="allow-scripts"` and no `allow-forms` refuses to submit any form (the browser logs "Blocked form submission …" and the handler never runs), and without `allow-same-origin` it has no browser storage either. In such a frame the demo still saves the memo in the screen's memory and reopens it, shows a standing warning in English and Korean that browser storage is blocked and that a reload or closing the page loses the memos, and says the same in the line under the save button. `npm run demo:verify` opens the demo in exactly that frame, saves and reopens a memo (window 10 → 8 minutes → reopen restores 10 minutes, the League reference game and the 4:18 scene), reloads to show the memos are gone and the warning is still there, and checks that nothing but the two local documents was requested. With `allow-same-origin` (or from a file) the memo is stored as before and survives a reload.
+**Restricted frames.** "Save memo" is a plain button, not a form submission. A frame with `sandbox="allow-scripts"` and no `allow-forms` refuses to submit any form (the browser logs "Blocked form submission …" and the handler never runs), and without `allow-same-origin` it has no browser storage either. In such a frame the demo still saves the memo in the screen's memory and reopens it, shows a standing warning in English and Korean (on the Match Scene screen, where memos are saved) that browser storage is blocked and that a reload or closing the page loses the memos, and says the same in the line under the save button. `npm run demo:verify` opens the demo in exactly that frame, saves and reopens a memo (window 10 → 8 minutes → reopen restores 10 minutes, the League reference game and the 4:18 scene), reloads to show the memos are gone and the warning is still there, and checks that nothing but the two local documents was requested. With `allow-same-origin` (or from a file) the memo is stored as before and survives a reload.
 
 ## Screenshots
 
-Virtual data only. English captures are in [`docs/screenshots/`](docs/screenshots/) and Korean ones in [`docs/screenshots/ko/`](docs/screenshots/ko/), each at 1440×900, 1280×720 and 390×844: the initial view, the League reference state, a timeline scene, a saved memo, a scene without positions, and the folded details open. The demo memo in the captures is typed by the screenshot script and names the jungler that the League reference game on screen shows; it is never written over a coach's own memos.
+Virtual data only. English captures are in [`docs/screenshots/`](docs/screenshots/) and Korean ones in [`docs/screenshots/ko/`](docs/screenshots/ko/), each at 1440×900, 1280×720, 820×1000 and 390×844: the lane compare, the ban-pick board (four picks, bans on both sides, the support slot previewing a League reference candidate) and the Match Scene at 4:18 with a saved memo. The demo memo in the captures is typed by the screenshot script and names the jungler that the League reference game on screen shows; it is never written over a coach's own memos.
+
+The earlier three-layout comparison (`docs/design-candidates/`) is kept as a record; its layouts A and B were retired when the dark three-screen design replaced them.
 
 ## Built with JetBrains Junie
 
@@ -142,4 +170,4 @@ records do and do not prove are in [`docs/junie-usage.md`](docs/junie-usage.md);
 
 ## License
 
-[MIT](LICENSE). Champion names are used to describe the game and belong to Riot Games; the app uses no Riot image assets.
+[MIT](LICENSE) for the code. Champion names, the champion portraits and the minimap (Riot Games Data Dragon 16.20.1, in `src/assets/ddragon/`) belong to Riot Games and are not covered by that licence; they are used only to identify champions and the map.

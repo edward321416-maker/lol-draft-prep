@@ -1,3 +1,5 @@
+> **Retired (2026-12-14).** This is the record of the three-layout comparison made on the light theme. Layouts A and B and the `design:compare` command were removed when the dark three-screen design (lane compare, ban-pick board, Match Scene) replaced them; the images and numbers below describe the screens as they were then.
+
 # Design comparison: three layouts for the coach's draft decision
 
 All three are the real app on the virtual games, not mock-ups. They differ only in how the same facts are arranged.

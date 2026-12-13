@@ -1,0 +1,89 @@
+import type { Dispatch, Ref } from "react";
+import type { SourceKind } from "../data/source";
+import { useChampionName, useI18n } from "../i18n";
+import type { DraftMemo } from "../memo/memo";
+import type { MemoStorage } from "../memo/storage";
+import { LANE_POSITIONS } from "../model/game-record";
+import type { Action, AppState } from "../state/app";
+import type { AppView } from "../state/view";
+import { EvidencePanel } from "./EvidencePanel";
+import { Face } from "./Face";
+import { MemoPanel } from "./MemoPanel";
+
+/**
+ * The match scene: the evidence game of the open lane and candidate, and the memo that is saved with it. It opens from a
+ * lane column or from the board, and "back" leads to the screen it was opened from, with everything as it was left.
+ */
+export function SceneScreen({
+  view,
+  state,
+  sourceKind,
+  memos,
+  storage,
+  onMemos,
+  dispatch,
+  headingRef,
+  onReopened,
+}: {
+  view: AppView;
+  state: AppState;
+  sourceKind: SourceKind;
+  memos: DraftMemo[];
+  storage: MemoStorage;
+  onMemos: (memos: DraftMemo[]) => void;
+  dispatch: Dispatch<Action>;
+  headingRef: Ref<HTMLHeadingElement>;
+  onReopened: () => void;
+}) {
+  const { t } = useI18n();
+  const nameOf = useChampionName();
+  const lane = state.lane;
+  const laneState = state.lanes[lane];
+  const moving = LANE_POSITIONS[lane].find((position) => position !== laneState.fixed) ?? LANE_POSITIONS[lane][0]!;
+
+  return (
+    <div className="scene-screen" data-testid="scene-screen">
+      <div className="candidate-switch" role="group" aria-label={t.scene.candidates}>
+        {([0, 1] as const).map((slot) => {
+          const champion = laneState.slots[slot][moving] ?? "";
+          const active = laneState.active === slot;
+          return (
+            <button
+              key={slot}
+              type="button"
+              className="chip candidate-chip"
+              aria-pressed={active}
+              data-slot={slot}
+              onClick={() => dispatch({ type: "setActive", lane, slot })}
+            >
+              {champion && <Face name={champion} position={moving} size={30} tone="ours" decorative />}
+              <span>
+                <small>{t.candidates.slot[slot]}</small> {champion ? nameOf(champion) : "—"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <EvidencePanel view={view} state={state} dispatch={dispatch} headingRef={headingRef} />
+
+      <MemoPanel
+        view={view}
+        state={state}
+        sourceKind={sourceKind}
+        memos={memos}
+        storage={storage}
+        onMemos={onMemos}
+        dispatch={dispatch}
+        onReopened={onReopened}
+      />
+
+      <div className="screen-foot">
+        <span>{t.scene.switchHint}</span>
+        <button type="button" className="secondary" data-testid="scene-back" onClick={() => dispatch({ type: "goto", screen: state.sceneFrom })}>
+          {t.scene.back[state.sceneFrom]}
+        </button>
+      </div>
+    </div>
+  );
+}

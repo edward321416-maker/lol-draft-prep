@@ -97,12 +97,16 @@ try {
       const from = await page.locator("#patch-from-select").inputValue();
       const to = await page.getByLabel("Patches up to").inputValue();
       for (const lane of lanes) {
-        await page.locator(`.lane-column[data-lane="${lane}"] .lane-column-head`).click();
+        // The lane's match scene (its evidence game and map), then back to the lane compare for the next lane.
+        await page.locator(`.lane-column[data-lane="${lane}"] .secondary`).click();
+        await page.waitForSelector(".scene-screen");
         await page.waitForTimeout(150);
         count += 1;
         const file = `${prefix}${String(count).padStart(2, "0")}-${slug(opponent)}-${step.key}-${from}-to-${to}-${lane}.png`;
         await page.screenshot({ path: path.join(outDir, file), fullPage: true });
         console.log(file);
+        await page.locator('.screen-nav .tab[data-screen="lanes"]').click();
+        await page.waitForSelector(".lane-column");
       }
     }
     await page.close();

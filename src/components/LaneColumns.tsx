@@ -1,13 +1,14 @@
 import type { Dispatch } from "react";
-import { useI18n } from "../i18n";
+import { useChampionName, useI18n } from "../i18n";
 import type { LaneAnalysis } from "../logic/analysis";
 import { leadEdge, type LeadEdge } from "../logic/decision";
-import { LANES, type Lane, type Position } from "../model/game-record";
+import { LANES, LANE_POSITIONS, type Lane, type Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { CandidateCard, CandidateNotes, HoldControls, LaneLeads, usualText } from "./candidateParts";
+import { CandidateCard, CandidateNotes, HoldControls, LaneLeads, laneControls, usualText } from "./candidateParts";
+import { Face } from "./Face";
 import { setLabel, signed } from "./format";
-import { Pressure } from "./LaneBoard";
+import { Pressure } from "./Pressure";
 
 /** One sentence on which candidate the gold lead favours, and how much weight that deserves. */
 export function EdgeLine({ edge, first, second }: { edge: LeadEdge; first: LaneAnalysis; second: LaneAnalysis }) {
@@ -32,9 +33,10 @@ export function EdgeLine({ edge, first, second }: { edge: LeadEdge; first: LaneA
 }
 
 /**
- * Layout C: the three lanes as equal columns, each with both candidates, so all six can be compared without switching.
- * Every column has the same rows (head, usual pick, pressure, hold or caption, candidate A, candidate B, gold lead, edge),
- * and the rows line up across the columns.
+ * The lane comparison, where the app opens: the three lanes as equal columns, each with both candidates, so all six can be
+ * compared without switching. Every column has the same rows (head, usual pick, pressure, hold or caption, candidate A,
+ * candidate B, gold lead, edge line, actions) and the rows line up across the columns. A column's buttons carry its lane and
+ * its two candidates to the ban-pick board or to the match scene.
  */
 export function LaneColumns({
   view,
@@ -52,6 +54,7 @@ export function LaneColumns({
   dispatch: Dispatch<Action>;
 }) {
   const { t } = useI18n();
+  const nameOf = useChampionName();
   const team = view.opponent?.name ?? "";
   return (
     <>
@@ -61,23 +64,29 @@ export function LaneColumns({
           const [first, second] = view.candidatesByLane[lane];
           const analysis = view.analyses[lane];
           const selected = state.lane === lane;
+          const { fixed, heldChampion } = laneControls(lane, laneState);
+          const theirPositions = LANE_POSITIONS[lane].filter((position) => analysis.theirs?.[position]);
           return (
             <section key={lane} className={`lane-column${selected ? " selected" : ""}`} data-lane={lane} aria-label={t.lane[lane]}>
-              <button
-                type="button"
-                className="lane-column-head"
-                aria-pressed={selected}
-                onClick={() => dispatch({ type: "selectLane", lane })}
-              >
-                <span className="lane-name">{t.lane[lane]}</span>
-                <span className="lane-column-state">{selected ? t.decision.showingScenes : t.decision.showScenes}</span>
-              </button>
-              <p className="scope" data-testid={`usual-pick-${lane}`} data-fact="usual">
-                {analysis.theirs && analysis.usual
-                  ? usualText(t, lane, analysis.usual)
-                  : analysis.theirs
-                    ? t.candidates.against(setLabel(lane, analysis.theirs))
-                    : "—"}
+              <header className="lane-head">
+                <h2 className="lane-name">{t.lane[lane]}</h2>
+                <span className="lane-basis">
+                  {fixed && heldChampion ? t.candidates.fixedNote(nameOf(heldChampion), t.position[fixed]) : t.screens.lanes.basis}
+                </span>
+              </header>
+              <p className="scope usual" data-testid={`usual-pick-${lane}`} data-fact="usual">
+                <span className="usual-faces">
+                  {theirPositions.map((position) => (
+                    <Face key={position} name={analysis.theirs![position]!} position={position} size={44} tone="theirs" decorative />
+                  ))}
+                </span>
+                <span className="usual-text">
+                  {analysis.theirs && analysis.usual
+                    ? usualText(t, lane, analysis.usual, nameOf)
+                    : analysis.theirs
+                      ? t.candidates.against(setLabel(lane, analysis.theirs, nameOf))
+                      : "—"}
+                </span>
               </p>
               <Pressure pressure={view.pressures[lane]} windowSeconds={state.window} details={details} />
               {lane === "bot" ? (
@@ -107,6 +116,14 @@ export function LaneColumns({
               ) : (
                 <div />
               )}
+              <div className="lane-actions">
+                <button type="button" className="primary" onClick={() => dispatch({ type: "openBoard", lane })}>
+                  {t.screens.lanes.reviewDraft(t.lane[lane])}
+                </button>
+                <button type="button" className="secondary" onClick={() => dispatch({ type: "openScene", lane })}>
+                  {t.screens.lanes.openScene(t.lane[lane])}
+                </button>
+              </div>
             </section>
           );
         })}

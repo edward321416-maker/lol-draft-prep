@@ -21,7 +21,6 @@
     "fixtures:export": "node scripts/export-fixtures.ts",
     "local:report": "node scripts/local-report.ts",
     "local:shots": "node scripts/local-shots.mjs",
-    "design:compare": "playwright test --project=designs",
     "demo:build": "node scripts/build-demo.mjs",
     "demo:check": "node scripts/check-offline-demo.mjs",
     "demo:verify": "node scripts/verify-demo.mjs"

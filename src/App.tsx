@@ -1,38 +1,26 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { CandidatePanel } from "./components/CandidatePanel";
-import { DecisionTable } from "./components/DecisionTable";
-import { LaneColumns } from "./components/LaneColumns";
+import { BanPickBoard } from "./components/BanPickBoard";
 import { ConditionsBar } from "./components/ConditionsBar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { EvidencePanel } from "./components/EvidencePanel";
 import { Footer } from "./components/Footer";
-import { LaneBoard } from "./components/LaneBoard";
-import { MemoPanel } from "./components/MemoPanel";
+import { LaneColumns } from "./components/LaneColumns";
 import { Masthead } from "./components/Masthead";
+import { SceneScreen } from "./components/SceneScreen";
+import { ScreenNav } from "./components/ScreenNav";
 import { chooseSource, type GameSource } from "./data/source";
 import { I18nProvider, useI18n } from "./i18n";
 import { championPool } from "./logic/candidates";
+import { listTeams } from "./logic/teams";
 import type { DraftMemo } from "./memo/memo";
 import { createBrowserMemoStorage, type MemoStorage } from "./memo/storage";
 import { POSITIONS, type GameRecord, type Position } from "./model/game-record";
-import { createInitialState, createReducer } from "./state/app";
+import { createInitialState, createReducer, theirPicks } from "./state/app";
 import { deriveView } from "./state/view";
 
 type Load =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; source: GameSource; games: GameRecord[] };
-
-type Layout = "a" | "b" | "c";
-
-/**
- * The screen layout. The adopted one is c (three lane columns with both candidates each). The two other candidates of the
- * design comparison stay reachable for `npm run design:compare`: ?layout=a (lane strip and side panel), ?layout=b (table).
- */
-function readLayout(): Layout {
-  const value = new URLSearchParams(window.location.search).get("layout");
-  return value === "a" || value === "b" ? value : "c";
-}
 
 function Workspace({ source, games, storage }: { source: GameSource; games: GameRecord[]; storage: MemoStorage }) {
   const { t } = useI18n();
@@ -44,49 +32,75 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
     for (const position of POSITIONS) result[position] = championPool(games, position);
     return result;
   }, [games]);
+  const baseline = useMemo(() => theirPicks(games, state.opponentId, state.range), [games, state.opponentId, state.range]);
+  const ownTeam = useMemo(() => listTeams(games).find((team) => team.own)?.name ?? "Cloud9", [games]);
   const [memos, setMemos] = useState<DraftMemo[]>(() => storage.load());
   const evidenceHeading = useRef<HTMLHeadingElement>(null);
+  const pageHeading = useRef<HTMLHeadingElement>(null);
   // The 95% intervals and the 15:00 values stay folded away until the coach opens them, for every lane at once.
   const [details, setDetails] = useState(false);
-  const layout = readLayout();
+
+  // Moving to another screen puts the focus on its heading, so a keyboard or screen-reader user starts at the top of it.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    pageHeading.current?.focus({ preventScroll: false });
+  }, [state.screen]);
+
+  const windowName = t.conditions.windowName(state.window);
+  const confirmed = Object.keys(state.draft.picks).length;
+  const title =
+    state.screen === "lanes"
+      ? t.screens.lanes.title
+      : state.screen === "board"
+        ? t.board.title(t.position[state.draft.slot])
+        : t.scene.title(t.lane[state.lane]);
+  const meta =
+    state.screen === "lanes"
+      ? t.screens.lanes.meta(view.opponent?.name ?? "", state.range.from, state.range.to, windowName)
+      : state.screen === "board"
+        ? t.board.meta(confirmed, state.range.from, state.range.to, windowName)
+        : t.scene.meta(windowName);
 
   return (
-    <main className="workspace" id="main">
-      <div className="page-title">
-        <h1>{t.pageTitle}</h1>
-        <ConditionsBar view={view} state={state} dispatch={dispatch} />
-      </div>
-      {layout === "a" && <LaneBoard view={view} state={state} details={details} dispatch={dispatch} />}
-      {layout === "b" && (
-        <DecisionTable view={view} state={state} pools={pools} details={details} onDetails={setDetails} dispatch={dispatch} />
-      )}
-      {layout === "c" && (
-        <LaneColumns view={view} state={state} pools={pools} details={details} onDetails={setDetails} dispatch={dispatch} />
-      )}
-      <div className={layout === "a" ? "work-grid" : "work-grid single"}>
-        {layout === "a" && (
-          <CandidatePanel
+    <>
+      <ScreenNav screen={state.screen} dispatch={dispatch} />
+      <main className="workspace" id="main" data-screen={state.screen}>
+        <div className="page-title">
+          <div className="page-heading">
+            <h1 tabIndex={-1} ref={pageHeading}>
+              {title}
+            </h1>
+            <p className="page-meta" data-testid="page-meta">
+              {meta}
+            </p>
+          </div>
+          <ConditionsBar view={view} state={state} dispatch={dispatch} />
+        </div>
+        {state.screen === "lanes" && (
+          <LaneColumns view={view} state={state} pools={pools} details={details} onDetails={setDetails} dispatch={dispatch} />
+        )}
+        {state.screen === "board" && (
+          <BanPickBoard view={view} state={state} baseline={baseline} pools={pools} ownTeam={ownTeam} dispatch={dispatch} />
+        )}
+        {state.screen === "scene" && (
+          <SceneScreen
             view={view}
             state={state}
-            pools={pools}
-            details={details}
-            onDetails={setDetails}
+            sourceKind={source.kind}
+            memos={memos}
+            storage={storage}
+            onMemos={setMemos}
             dispatch={dispatch}
+            headingRef={evidenceHeading}
+            onReopened={() => evidenceHeading.current?.focus({ preventScroll: false })}
           />
         )}
-        <EvidencePanel view={view} state={state} dispatch={dispatch} headingRef={evidenceHeading} />
-      </div>
-      <MemoPanel
-        view={view}
-        state={state}
-        sourceKind={source.kind}
-        memos={memos}
-        storage={storage}
-        onMemos={setMemos}
-        dispatch={dispatch}
-        onReopened={() => evidenceHeading.current?.focus({ preventScroll: false })}
-      />
-    </main>
+      </main>
+    </>
   );
 }
 

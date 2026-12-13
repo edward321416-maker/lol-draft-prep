@@ -3,12 +3,17 @@ import { formatClock, type Scene } from "../logic/scenes";
 import type { Messages } from "../i18n/en";
 import { LANE_POSITIONS, otherSide, type GameRecord, type Lane, type LaneSet, type Position } from "../model/game-record";
 
+/** The name to show for a champion; the screen passes the locale-aware one from `useChampionName`. */
+export type NameOf = (name: string) => string;
+const asRecorded: NameOf = (name) => name;
+
 /** "Ezreal · Braum" for the bot lane, "Renekton" for top and mid. */
-export function setLabel(lane: Lane, set: LaneSet | null): string {
+export function setLabel(lane: Lane, set: LaneSet | null, nameOf: NameOf = asRecorded): string {
   if (!set) return "";
   return LANE_POSITIONS[lane]
     .map((position) => set[position])
-    .filter(Boolean)
+    .filter((name): name is string => Boolean(name))
+    .map(nameOf)
     .join(" · ");
 }
 
@@ -54,10 +59,11 @@ export function sceneParticipants(
   game: GameRecord,
   opponentSide: JudgedMatch["opponentSide"],
   scene: Scene,
+  nameOf: NameOf = asRecorded,
 ): string {
   const ours = otherSide(opponentSide);
   const names = (side: typeof opponentSide) =>
-    scene.event.participants[side].map((position: Position) => game.teams[side].champions[position]);
+    scene.event.participants[side].map((position: Position) => nameOf(game.teams[side].champions[position]));
   const parts: string[] = [];
   const theirList = names(opponentSide);
   const ourList = names(ours);

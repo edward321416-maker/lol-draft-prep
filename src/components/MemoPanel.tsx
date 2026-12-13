@@ -1,6 +1,6 @@
 import { useState, type Dispatch } from "react";
 import type { SourceKind } from "../data/source";
-import { useI18n } from "../i18n";
+import { useChampionName, useI18n } from "../i18n";
 import { formatClock } from "../logic/scenes";
 import { buildMemo, type DraftMemo } from "../memo/memo";
 import type { MemoStorage } from "../memo/storage";
@@ -35,6 +35,7 @@ export function MemoPanel({
   onReopened: () => void;
 }) {
   const { t, locale } = useI18n();
+  const nameOf = useChampionName();
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
   // Browser storage that is blocked from the start, or that refuses a write: memos then live in this screen's memory only.
@@ -118,6 +119,7 @@ export function MemoPanel({
           {t.memo.save}
         </button>
         <p className="attached" data-testid="memo-attached">
+          {row?.scope === "league" && <span className="tag ref">{t.evidence.referenceLabel}</span>}
           {attached ? t.memo.attached(attached) : t.memo.attachedNone}
         </p>
         <output className="saved" aria-live="polite">
@@ -143,7 +145,7 @@ export function MemoPanel({
                   {memo.opponent.name} · {t.lane[memo.lane]}
                 </strong>
                 <span>
-                  {t.memo.setsLine(setLabel(memo.lane, memo.ours), setLabel(memo.lane, memo.theirs) || "—")}
+                  {t.memo.setsLine(setLabel(memo.lane, memo.ours, nameOf), setLabel(memo.lane, memo.theirs, nameOf) || "—")}
                 </span>
               </div>
               <p className="memo-text">{memo.text}</p>

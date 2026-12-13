@@ -26,13 +26,8 @@ export default defineConfig({
   projects: [
     {
       name: "e2e",
-      testMatch: ["flow.spec.ts", "screen.spec.ts"],
+      testMatch: ["flow.spec.ts", "flow-ko.spec.ts", "screen.spec.ts"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
-    },
-    {
-      name: "designs",
-      testMatch: "design-compare.spec.ts",
-      use: { ...devices["Desktop Chrome"] },
     },
     {
       // The offline demo, opened as a file; run it with `npm run demo:verify` (it builds and checks the file first).
