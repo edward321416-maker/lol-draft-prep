@@ -157,8 +157,20 @@ export interface GameRecord {
   laneLeads?: LaneLeads;
 }
 
-/** First 8 minutes of game clock. */
-export const EARLY_WINDOW_SECONDS = 480;
+/**
+ * The windows of game clock the coach can count the opponent jungler's visits and fights in.
+ * A window is the closed interval [0, W]: an event exactly at W counts, one a second later does not.
+ */
+export const WINDOW_OPTIONS = [600, 480] as const;
+export type WindowSeconds = (typeof WINDOW_OPTIONS)[number];
+/** The default window is the first 10 minutes. */
+export const DEFAULT_WINDOW_SECONDS: WindowSeconds = 600;
+
+/**
+ * The gold lead of `laneLeads` is a snapshot at these moments of game clock. It does not depend on the window
+ * above: switching the window never changes a lead.
+ */
+export const LEAD_SNAPSHOT_SECONDS = { at600: 600, at900: 900 } as const;
 
 export function otherSide(side: Side): Side {
   return side === "blue" ? "red" : "blue";

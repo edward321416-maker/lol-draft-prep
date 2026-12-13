@@ -27,11 +27,29 @@ test("scout a lane, open a League reference, save a memo and reopen it after the
   await expect(lanes.nth(1)).toContainText("2 / 2");
   await expect(lanes.nth(2)).toContainText("Ezreal · Braum");
   await expect(lanes.nth(2)).toContainText("2 / 3");
-  // The opponent's jungler pressure over all its games, next to the league's share (not tied to a candidate).
-  await expect(lanes.nth(0).getByTestId("lane-pressure")).toContainText("Jungler pressure 2 / 7 games · league 10%");
-  await expect(lanes.nth(1).getByTestId("lane-pressure")).toContainText("2 / 7 games");
-  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("Jungler pressure 3 / 8 games · league 27%");
-  await expect(lanes.nth(2)).toContainText("Opponent jungler came or fought");
+  // The jungler window starts on the first 10 minutes; the opponent's pressure over all its games sits next to the league's.
+  const tenMinutes = page.getByRole("button", { name: "First 10 min", exact: true });
+  const eightMinutes = page.getByRole("button", { name: "First 8 min", exact: true });
+  await expect(tenMinutes).toHaveAttribute("aria-pressed", "true");
+  await expect(eightMinutes).toHaveAttribute("aria-pressed", "false");
+  await expect(lanes.nth(0).getByTestId("lane-pressure")).toContainText("Jungler pressure 3 / 6 games");
+  await expect(lanes.nth(1).getByTestId("lane-pressure")).toContainText("Jungler pressure 2 / 6 games");
+  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("Jungler pressure 4 / 7 games");
+  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("league");
+  await expect(lanes.nth(2)).toContainText("Opponent jungler came or fought · first 10 min");
+  // The usual pick says how many of the opponent's games it covers.
+  await expect(page.getByTestId("usual-pick")).toContainText("Usual pick Lucian · Nami · 7 of 9 games");
+
+  // Switching to 8 minutes refreshes every number that depends on the window, and not the gold lead.
+  const leadBefore = await page.getByTestId("lead-0").innerText();
+  await eightMinutes.click();
+  await expect(eightMinutes).toHaveAttribute("aria-pressed", "true");
+  await expect(lanes.nth(0).getByTestId("lane-pressure")).toContainText("Jungler pressure 2 / 7 games");
+  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("Jungler pressure 3 / 8 games");
+  await expect(lanes.nth(2)).toContainText("Opponent jungler came or fought · first 8 min");
+  expect(await page.getByTestId("lead-0").innerText()).toBe(leadBefore);
+  await tenMinutes.click();
+  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("Jungler pressure 4 / 7 games");
   const heights = await lanes.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
   expect(new Set(heights).size).toBe(1);
 
@@ -117,7 +135,11 @@ test("scout a lane, open a League reference, save a memo and reopen it after the
   // 6. Change the candidate: the evidence is now another game.
   await candidateB.selectOption("Karma");
   await expect(page.getByTestId("league-reference")).toHaveCount(0);
+  await expect(lanes.nth(2)).toContainText("2 / 2"); // the visit at 9:20 counts in the 10-minute window
+  await eightMinutes.click();
   await expect(lanes.nth(2)).toContainText("1 / 2");
+  await tenMinutes.click();
+  await expect(lanes.nth(2)).toContainText("2 / 2");
   await expect(page.locator(".case-select option:checked")).not.toContainText("Delta Drift vs Lantern Club");
 
   // 7. Reopen the memo: the original game, time and champion sets come back.

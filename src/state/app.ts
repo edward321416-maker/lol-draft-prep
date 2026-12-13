@@ -13,11 +13,13 @@ import { defaultPatchRange, listPatches, normalizeRange, type PatchRange } from 
 import { defaultOpponent, listTeams } from "../logic/teams.ts";
 import { resolveSceneIndex, type DraftMemo } from "../memo/memo.ts";
 import {
+  DEFAULT_WINDOW_SECONDS,
   LANE_POSITIONS,
   LANES,
   type GameRecord,
   type Lane,
   type Position,
+  type WindowSeconds,
 } from "../model/game-record.ts";
 
 export interface LaneState extends LaneCandidates {
@@ -36,6 +38,8 @@ export interface EvidenceSelection {
 export interface AppState {
   opponentId: string;
   range: PatchRange;
+  /** The window of game clock in which the opponent jungler's visits and fights are counted (10 or 8 minutes). */
+  window: WindowSeconds;
   lane: Lane;
   lanes: Record<Lane, LaneState>;
   evidence: EvidenceSelection;
@@ -44,6 +48,7 @@ export interface AppState {
 export type Action =
   | { type: "setOpponent"; opponentId: string }
   | { type: "setRange"; moved: "from" | "to"; patch: string }
+  | { type: "setWindow"; window: WindowSeconds }
   | { type: "selectLane"; lane: Lane }
   | { type: "setActive"; slot: 0 | 1 }
   | { type: "setCandidate"; slot: 0 | 1; champion: string }
@@ -122,6 +127,7 @@ export function createInitialState(games: readonly GameRecord[]): AppState {
   return {
     opponentId,
     range,
+    window: DEFAULT_WINDOW_SECONDS,
     lane: "bot",
     lanes: suggestAll(games, opponentId, range),
     evidence: NO_EVIDENCE,
@@ -169,6 +175,10 @@ export function createReducer(games: readonly GameRecord[]) {
         const range = normalizeRange({ ...state.range, [action.moved]: action.patch }, action.moved);
         return { ...state, range, lanes: resuggest(games, state.lanes, state.opponentId, range), evidence: NO_EVIDENCE };
       }
+
+      case "setWindow":
+        // The scenes and the judged games depend on the window, so the opened game falls back to the default one.
+        return { ...state, window: action.window, evidence: NO_EVIDENCE };
 
       case "selectLane":
         return { ...state, lane: action.lane, evidence: NO_EVIDENCE };
@@ -233,6 +243,8 @@ export function createReducer(games: readonly GameRecord[]) {
         return {
           opponentId: memo.opponent.id,
           range: memo.range,
+          // Memos from before the window choice were all made on the first 8 minutes.
+          window: memo.window ?? 480,
           lane: memo.lane,
           lanes: {
             ...lanes,

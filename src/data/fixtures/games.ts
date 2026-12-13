@@ -60,7 +60,7 @@ const specs: GameSpec[] = [
     lanes: {
       top: [S(110), F(200, "HAW")],
       mid: [S(150)],
-      bot: [S(170), W(300, "COP")],
+      bot: [S(170), W(300, "COP"), G(560, "HAW")], // a visit after 8:00: counts in the 10-minute window only
     },
   },
   {
@@ -78,6 +78,7 @@ const specs: GameSpec[] = [
     n: 7, series: 4, game: 1, league: "harbor", patch: "26.20",
     blue: ["HAW", "Gnar/Vi/Azir/Jinx/Thresh"],
     red: ["NOR", "Rumble/Lee Sin/Ahri/Ezreal/Braum"],
+    coverage: [0, 480], // the early data stops at 8:00: no visit seen proves nothing for a 10-minute window
     lanes: { top: [S(120)], mid: [S(130)], bot: [S(140)] },
   },
   {
@@ -104,7 +105,7 @@ const specs: GameSpec[] = [
     n: 10, series: 7, game: 1, league: "harbor", patch: "26.18",
     blue: ["HAW", "Jax/Vi/Azir/Lucian/Nami"],
     red: ["COP", "Fiora/Maokai/Syndra/Kai'Sa/Rell"],
-    lanes: { top: [S(120)], mid: [S(130)], bot: [S(140), W(260, "HAW")] },
+    lanes: { top: [S(120), G(540, "HAW")], mid: [S(130)], bot: [S(140), W(260, "HAW")] },
   },
 
   // ---- League games between other Harbor League teams ----

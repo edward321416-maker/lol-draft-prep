@@ -58,21 +58,23 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
   const pressures = {} as Record<Lane, LanePressure>;
   const ours = {} as Record<Lane, LaneSet>;
   for (const lane of LANES) {
-    pressures[lane] = lanePressure(games, state.opponentId, target.league, lane, state.range);
+    pressures[lane] = lanePressure(games, state.opponentId, target.league, lane, state.range, state.window);
     const laneState = state.lanes[lane];
     ours[lane] = laneState.slots[laneState.active];
-    analyses[lane] = analyzeLane(games, target, lane, ours[lane], state.range);
+    analyses[lane] = analyzeLane(games, target, lane, ours[lane], state.range, state.window);
   }
 
   const current = analyses[state.lane];
   const currentSlots = state.lanes[state.lane].slots;
   const candidates = currentSlots.map((slot, index) =>
-    index === state.lanes[state.lane].active ? current : analyzeLane(games, target, state.lane, slot, state.range),
+    index === state.lanes[state.lane].active
+      ? current
+      : analyzeLane(games, target, state.lane, slot, state.range, state.window),
   ) as [LaneAnalysis, LaneAnalysis];
   const rows = current.rows;
   const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
   const row = chosen ?? rows[0] ?? null;
-  const scenes = row ? buildScenes(row.game, state.lane, row.opponentSide) : [];
+  const scenes = row ? buildScenes(row.game, state.lane, row.opponentSide, state.window) : [];
   const picked =
     row && state.evidence.eventIndex !== null
       ? sceneForEvent(row.game, scenes, state.evidence.eventIndex)

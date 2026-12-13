@@ -28,8 +28,8 @@ describe("fixture scenario", () => {
     expect(braum.rows[0]?.judgement.fights[0]?.t).toBe(222);
   });
 
-  it("shows matched and judgeable counts apart for Ezreal + Karma (1 of 2, 3 matched)", () => {
-    const karma = analyzeLane(fixtureGames, hawks, "bot", bot("Ezreal", "Karma"), range);
+  it("shows matched and judgeable counts apart for Ezreal + Karma (1 of 2 in 8 minutes, 3 matched)", () => {
+    const karma = analyzeLane(fixtureGames, hawks, "bot", bot("Ezreal", "Karma"), range, 480);
     expect(karma.counts).toEqual({ matched: 3, judgeable: 2, involved: 1, noFight: 1, insufficient: 1 });
     expect(karma.rows[0]?.judgement.fights[0]?.t).toBe(258);
     // The game cut off at 3:00 is "not enough early data", not "no fight".
@@ -66,16 +66,29 @@ describe("fixture scenario", () => {
     expect(game?.judgement.state).toBe("involved");
   });
 
-  it("does not let the early window cut a fight: a fight after 8:00 does not count", () => {
+  it("counts Ezreal + Karma as 2 of 2 in the default 10 minutes: a visit at 9:20 comes in", () => {
+    const karma = analyzeLane(fixtureGames, hawks, "bot", bot("Ezreal", "Karma"), range);
+    expect(karma.counts).toEqual({ matched: 3, judgeable: 2, involved: 2, noFight: 0, insufficient: 1 });
+    expect(karma.rows.map((row) => row.game.gameId)).toEqual(["VG-002", "VG-005", "VG-004"]);
+  });
+
+  it("does not let the window cut a fight: only a fight after the window does not count", () => {
     const late: GameRecord = structuredClone(fixtureGames.find((game) => game.gameId === "VG-001")!);
-    late.earlyEvents = late.earlyEvents.map((event) =>
-      event.lane === "bot" && event.type === "dive" ? { ...event, t: 600 } : event,
-    );
-    const result = analyzeLane([late], { id: "harbor-hawks", league: "Harbor League" }, "bot", bot("Ezreal", "Braum"), {
-      from: "26.18",
-      to: "26.18",
-    });
-    expect(result.rows[0]?.judgement.state).toBe("no_fight");
+    const moveDive = (t: number) => {
+      late.earlyEvents = late.earlyEvents.map((event) =>
+        event.lane === "bot" && event.type === "dive" ? { ...event, t } : event,
+      );
+    };
+    const judge = (windowSeconds: number) =>
+      analyzeLane([late], { id: "harbor-hawks", league: "Harbor League" }, "bot", bot("Ezreal", "Braum"), {
+        from: "26.18",
+        to: "26.18",
+      }, windowSeconds).rows[0]?.judgement.state;
+    moveDive(600);
+    expect(judge(600)).toBe("involved"); // exactly at the boundary counts
+    expect(judge(480)).toBe("no_fight");
+    moveDive(601);
+    expect(judge(600)).toBe("no_fight");
   });
 });
 

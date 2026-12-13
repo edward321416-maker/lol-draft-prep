@@ -1,6 +1,6 @@
 import {
   COMBAT_EVENT_TYPES,
-  EARLY_WINDOW_SECONDS,
+  DEFAULT_WINDOW_SECONDS,
   type EarlyEvent,
   type GameRecord,
   type Lane,
@@ -9,9 +9,10 @@ import {
 import type { MatchedGame } from "./matching.ts";
 
 /**
- * involved: the opponent's jungler took part in a combat event in this lane.
- * no_fight: the early data covers the whole window and shows no such event.
- * insufficient: it cannot be judged (lane not confirmed, or the early data stops before the window ends).
+ * involved: the opponent's jungler came to the lane or took part in a combat event there inside the window.
+ * no_fight: the early data covers the whole window and shows no such event (a real "no").
+ * insufficient: it cannot be judged: the lane is not confirmed, or the early data stops before the window ends,
+ *   so a missing event would prove nothing (an observation gap, not a "no").
  */
 export type JudgementState = "involved" | "no_fight" | "insufficient";
 export type InsufficientReason = "lane" | "coverage";
@@ -31,11 +32,15 @@ export function isJungleFight(event: EarlyEvent, lane: Lane, opponentSide: Side)
   );
 }
 
+/**
+ * Judges one lane of one game for the jungler on `opponentSide`. The window is the closed interval [0, windowSeconds]:
+ * an event exactly at the boundary counts. A fight found counts as involvement even when the data later stops early.
+ */
 export function judgeLane(
   game: GameRecord,
   opponentSide: Side,
   lane: Lane,
-  windowSeconds: number = EARLY_WINDOW_SECONDS,
+  windowSeconds: number = DEFAULT_WINDOW_SECONDS,
 ): Judgement {
   if (game.laneAssignment[lane] !== "confirmed") {
     return { state: "insufficient", reason: "lane", fights: [] };
@@ -53,10 +58,14 @@ export interface JudgedMatch extends MatchedGame {
   judgement: Judgement;
 }
 
-export function judgeMatches(matches: readonly MatchedGame[], lane: Lane): JudgedMatch[] {
+export function judgeMatches(
+  matches: readonly MatchedGame[],
+  lane: Lane,
+  windowSeconds: number = DEFAULT_WINDOW_SECONDS,
+): JudgedMatch[] {
   return matches.map((match) => ({
     ...match,
-    judgement: judgeLane(match.game, match.opponentSide, lane),
+    judgement: judgeLane(match.game, match.opponentSide, lane, windowSeconds),
   }));
 }
 

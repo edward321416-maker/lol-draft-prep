@@ -1,5 +1,5 @@
 import {
-  EARLY_WINDOW_SECONDS,
+  DEFAULT_WINDOW_SECONDS,
   type EarlyEvent,
   type GameRecord,
   type Lane,
@@ -24,7 +24,7 @@ export function buildScenes(
   game: GameRecord,
   lane: Lane,
   opponentSide: Side,
-  windowSeconds: number = EARLY_WINDOW_SECONDS,
+  windowSeconds: number = DEFAULT_WINDOW_SECONDS,
 ): Scene[] {
   const inLane = game.earlyEvents
     .map((event, eventIndex) => ({

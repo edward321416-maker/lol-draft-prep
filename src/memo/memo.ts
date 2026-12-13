@@ -3,7 +3,7 @@ import type { JudgedMatch } from "../logic/judge.ts";
 import type { MatchScope } from "../logic/matching.ts";
 import type { PatchRange } from "../logic/patch.ts";
 import type { Scene } from "../logic/scenes.ts";
-import type { GameRecord, Lane, LaneSet, Position } from "../model/game-record.ts";
+import type { GameRecord, Lane, LaneSet, Position, WindowSeconds } from "../model/game-record.ts";
 import { LANES } from "../model/game-record.ts";
 
 /** Everything a memo needs to point back at its evidence, even when the data changes later. */
@@ -28,6 +28,8 @@ export interface DraftMemo {
   text: string;
   opponent: { id: string; name: string; league: string };
   range: PatchRange;
+  /** The jungler window (seconds of game clock) that was selected. Missing in memos saved before the choice existed. */
+  window?: WindowSeconds;
   lane: Lane;
   /** The champion set Cloud9 was considering. */
   ours: LaneSet;
@@ -45,6 +47,7 @@ export interface MemoInput {
   sourceKind: SourceKind;
   opponent: { id: string; name: string; league: string };
   range: PatchRange;
+  window: WindowSeconds;
   lane: Lane;
   ours: LaneSet;
   theirs: LaneSet;
@@ -75,6 +78,7 @@ export function buildMemo(input: MemoInput): DraftMemo {
     text: input.text.trim(),
     opponent: input.opponent,
     range: input.range,
+    window: input.window,
     lane: input.lane,
     ours: { ...input.ours },
     theirs: { ...input.theirs },
@@ -133,6 +137,7 @@ export function isDraftMemo(value: unknown): value is DraftMemo {
     isRecord(range) &&
     typeof range.from === "string" &&
     typeof range.to === "string" &&
+    (value.window === undefined || value.window === 480 || value.window === 600) &&
     LANES.includes(value.lane as Lane) &&
     isLaneSet(value.ours) &&
     isLaneSet(value.theirs) &&

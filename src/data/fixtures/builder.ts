@@ -299,7 +299,7 @@ export function buildGame(spec: GameSpec): GameRecord {
   for (const lane of ["top", "mid", "bot"] as const) {
     for (const ev of lanes[lane]) earlyEvents.push(buildEvent(ev.kind === "O" ? null : lane, ev, blueKey));
   }
-  const [from, to] = spec.coverage ?? [0, 480];
+  const [from, to] = spec.coverage ?? [0, 600];
   return {
     schemaVersion: SCHEMA_VERSION,
     gameId: id,

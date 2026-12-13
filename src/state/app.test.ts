@@ -49,11 +49,11 @@ describe("lane and candidate changes", () => {
     expect(view.current.counts.matched).toBe(0);
   });
 
-  it("switching the active candidate changes the counts (2 of 3 and 1 of 2)", () => {
+  it("switching the active candidate changes the counts (2 of 3 and 2 of 2 in the default 10 minutes)", () => {
     const a = deriveView(fixtureGames, run(start(), { type: "setActive", slot: 0 }));
     const b = deriveView(fixtureGames, run(start(), { type: "setActive", slot: 1 }));
     expect([a.current.counts.involved, a.current.counts.judgeable]).toEqual([2, 3]);
-    expect([b.current.counts.involved, b.current.counts.judgeable]).toEqual([1, 2]);
+    expect([b.current.counts.involved, b.current.counts.judgeable]).toEqual([2, 2]);
   });
 
   it("holding the support instead lets the ADC change", () => {
@@ -72,6 +72,83 @@ describe("lane and candidate changes", () => {
   it("keeps the patch range ordered", () => {
     const state = run(start(), { type: "setRange", moved: "from", patch: "26.20" }, { type: "setRange", moved: "to", patch: "25.23" });
     expect(state.range.from <= state.range.to).toBe(true);
+  });
+});
+
+describe("jungler window", () => {
+  const eight = (state: AppState) => run(state, { type: "setWindow", window: 480 });
+
+  it("starts on the first 10 minutes", () => {
+    expect(start().window).toBe(600);
+  });
+
+  it("updates the exact-matchup counts, the pressure and the evidence when switched, and back again", () => {
+    const ten = deriveView(fixtureGames, run(start(), { type: "setActive", slot: 1 }));
+    const eightView = deriveView(fixtureGames, eight(run(start(), { type: "setActive", slot: 1 })));
+    // Ezreal + Karma: a visit at 9:20 counts in 10 minutes only.
+    expect([ten.current.counts.involved, ten.current.counts.judgeable]).toEqual([2, 2]);
+    expect([eightView.current.counts.involved, eightView.current.counts.judgeable]).toEqual([1, 2]);
+    expect(ten.pressures.bot.team).toEqual({ involved: 4, judged: 7 });
+    expect(eightView.pressures.bot.team).toEqual({ involved: 3, judged: 8 });
+    expect(ten.pressures.top.team.involved).toBe(eightView.pressures.top.team.involved + 1);
+    const back = deriveView(fixtureGames, run(eight(start()), { type: "setWindow", window: 600 }));
+    expect(back.pressures).toEqual(deriveView(fixtureGames, start()).pressures);
+  });
+
+  it("separates 'not enough early data' from 'no fight' by the window", () => {
+    // VG-007 is recorded only to 8:00: a real "no fight" for 8 minutes, a gap for 10.
+    const top = (window: 480 | 600) =>
+      deriveView(
+        fixtureGames,
+        run(
+          start(),
+          { type: "selectLane", lane: "top" },
+          { type: "setCandidate", slot: 1, champion: "Rumble" },
+          { type: "setWindow", window },
+        ),
+      );
+    const find = (view: ReturnType<typeof top>) =>
+      view.evidence.rows.find((row) => row.game.gameId === "VG-007")!.judgement;
+    expect(find(top(480)).state).toBe("no_fight");
+    expect(find(top(600))).toMatchObject({ state: "insufficient", reason: "coverage" });
+  });
+
+  it("never changes the 10:00 and 15:00 gold lead", () => {
+    const ten = deriveView(fixtureGames, start());
+    const eightView = deriveView(fixtureGames, eight(start()));
+    for (const lane of ["top", "mid", "bot"] as const) {
+      expect(eightView.analyses[lane].lead).toEqual(ten.analyses[lane].lead);
+    }
+  });
+
+  it("falls back to the default game when the window changes the list", () => {
+    const state = run(start(), { type: "selectGame", gameId: "VG-006" }, { type: "setWindow", window: 480 });
+    expect(state.evidence).toEqual({ gameId: null, eventIndex: null });
+  });
+
+  it("restores the window of a memo, and treats an old memo without one as 8 minutes", () => {
+    const base = start();
+    const view = deriveView(fixtureGames, base);
+    const memo = buildMemo({
+      id: "m",
+      now: new Date("2026-12-13T09:00:00Z"),
+      text: "note",
+      sourceKind: "fixture",
+      opponent: { id: "harbor-hawks", name: "Harbor Hawks", league: "Harbor League" },
+      range: base.range,
+      window: 480,
+      lane: "bot",
+      ours: view.ours.bot,
+      theirs: view.current.theirs!,
+      fixed: "adc",
+      row: view.evidence.row,
+      scene: view.evidence.scene,
+    });
+    expect(run(start(), { type: "restoreMemo", memo }).window).toBe(480);
+    const { window: _unused, ...old } = memo;
+    expect(run(start(), { type: "restoreMemo", memo: old }).window).toBe(480);
+    expect(parseMemos(JSON.stringify([old]))).toHaveLength(1);
+    expect(parseMemos(JSON.stringify([{ ...old, window: 123 }]))).toHaveLength(0);
   });
 });
 
@@ -108,6 +185,7 @@ describe("draft memo", () => {
       sourceKind: "fixture",
       opponent: { id: "harbor-hawks", name: "Harbor Hawks", league: "Harbor League" },
       range: state.range,
+      window: state.window,
       lane: state.lane,
       ours: view.ours.bot,
       theirs: view.current.theirs!,

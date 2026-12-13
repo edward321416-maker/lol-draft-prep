@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fixtureGames } from "../data/fixtures/games.ts";
 import type { GameRecord, Lane, LaneLeads, LaneSet, LeadPoint, Side } from "../model/game-record.ts";
-import { laneLead, leadStat, MIN_LEAD_GAMES, tCritical95 } from "./laneLead.ts";
+import { laneLead, leadStat, tCritical95 } from "./laneLead.ts";
+import { MIN_SAMPLE_GAMES } from "./sample.ts";
 import { lanePressure } from "./pressure.ts";
 
 const point = (gold600: number, gold900 = gold600 * 2): LeadPoint => ({
@@ -60,7 +61,7 @@ function game(options: Options = {}): GameRecord {
       },
     },
     laneAssignment: { top: "confirmed", mid: "confirmed", bot: "confirmed", ...options.assignment },
-    earlyCoverage: { fromSeconds: 0, toSeconds: options.coverage ?? 480 },
+    earlyCoverage: { fromSeconds: 0, toSeconds: options.coverage ?? 600 },
     earlyEvents: options.events ?? [],
     laneLeads: { top: point(100), mid: point(0), botAdc: point(50), botDuo: point(80), ...options.leads },
   };
@@ -118,7 +119,7 @@ describe("laneLead", () => {
 
   it("uses the league's games when there are at least five, and says so", () => {
     const games = [
-      ...Array.from({ length: MIN_LEAD_GAMES }, () => game({ leads: { top: point(100) } })),
+      ...Array.from({ length: MIN_SAMPLE_GAMES }, () => game({ leads: { top: point(100) } })),
       ...Array.from({ length: 4 }, () => game({ league: "LCK", leads: { top: point(900) } })),
     ];
     const result = lead(games)!;
@@ -176,7 +177,7 @@ describe("laneLead on the virtual games", () => {
   it("pools the ADC pair in the league when it has enough games", () => {
     const result = laneLead(fixtureGames, "bot", { adc: "Ezreal", support: "Braum" }, { adc: "Lucian", support: "Nami" }, league, fixtureRange)!;
     expect(result.pool).toBe("league");
-    expect(result.at600!.n).toBeGreaterThanOrEqual(MIN_LEAD_GAMES);
+    expect(result.at600!.n).toBeGreaterThanOrEqual(MIN_SAMPLE_GAMES);
     // The same ADC pair with another support has the same pool.
     const other = laneLead(fixtureGames, "bot", { adc: "Ezreal", support: "Karma" }, { adc: "Lucian", support: "Nami" }, league, fixtureRange)!;
     expect(other.at600).toEqual(result.at600);
@@ -186,7 +187,7 @@ describe("laneLead on the virtual games", () => {
     const result = laneLead(fixtureGames, "top", { top: "Rumble" }, { top: "Gnar" }, league, fixtureRange)!;
     expect(result.pool).toBe("all");
     expect(result.at600!.n).toBe(2);
-    expect(result.at600!.n).toBeLessThan(MIN_LEAD_GAMES);
+    expect(result.at600!.n).toBeLessThan(MIN_SAMPLE_GAMES);
   });
 });
 
@@ -224,11 +225,12 @@ describe("lanePressure", () => {
     expect(share(games).team).toEqual({ involved: 1, judged: 1 });
   });
 
-  it("ignores a visit after the window", () => {
-    expect(share([game({ blueTeam: FQ, events: [combat("gank", "blue", "top", 530)] })]).team).toEqual({
-      involved: 0,
-      judged: 1,
-    });
+  it("ignores a visit after the window, and counts one exactly at its end", () => {
+    const at = (t: number) => [game({ blueTeam: FQ, events: [combat("gank", "blue", "top", t)] })];
+    expect(share(at(601)).team).toEqual({ involved: 0, judged: 1 });
+    expect(share(at(600)).team).toEqual({ involved: 1, judged: 1 });
+    expect(lanePressure(at(530), FQ, NA, "top", range, 480).team).toEqual({ involved: 0, judged: 1 });
+    expect(lanePressure(at(480), FQ, NA, "top", range, 480).team).toEqual({ involved: 1, judged: 1 });
   });
 
   it("measures the league over every team of the league, both sides, and not other leagues", () => {
@@ -256,10 +258,15 @@ describe("lanePressure", () => {
     expect(share(games, "top").team).toEqual({ involved: 0, judged: 1 });
   });
 
-  it("gives the Hawks' numbers on the virtual games", () => {
-    const result = lanePressure(fixtureGames, "harbor-hawks", "Harbor League", "bot", { from: "26.18", to: "26.20" });
-    // Three of the eight judgeable bot games have a jungler fight; the game cut off at 3:00 cannot be judged.
-    expect(result.team).toEqual({ involved: 3, judged: 8 });
-    expect(result.league.judged).toBeGreaterThan(result.team.judged);
+  it("gives the Hawks' numbers on the virtual games, in both windows", () => {
+    const fixtureRange = { from: "26.18", to: "26.20" };
+    const ten = lanePressure(fixtureGames, "harbor-hawks", "Harbor League", "bot", fixtureRange);
+    // Seven games can be judged for 10 minutes (the game cut off at 3:00 and the one recorded to 8:00 cannot);
+    // four have a visit or a fight, one of them after 9:00.
+    expect(ten.team).toEqual({ involved: 4, judged: 7 });
+    const eight = lanePressure(fixtureGames, "harbor-hawks", "Harbor League", "bot", fixtureRange, 480);
+    // For 8 minutes the 8:00 game can be judged as well and the late visit drops out.
+    expect(eight.team).toEqual({ involved: 3, judged: 8 });
+    expect(ten.league.judged).toBeGreaterThan(ten.team.judged);
   });
 });

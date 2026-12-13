@@ -1,8 +1,7 @@
 import type { GameRecord, Lane, LaneLeads, LaneSet, LeadPoint, Position } from "../model/game-record.ts";
 import { inPatchRange, type PatchRange } from "./patch.ts";
+import { MIN_SAMPLE_GAMES } from "./sample.ts";
 
-/** A pool needs this many games before its mean is shown at full strength. */
-export const MIN_LEAD_GAMES = 5;
 
 /** Two-sided 95% critical values of Student's t for 1..30 degrees of freedom. */
 const T_95 = [
@@ -95,7 +94,7 @@ function samples(
 /**
  * The candidate's gold lead over the opponent's usual pick in a lane, from games with exactly that pair of
  * champions (any team, either side) in the patch range. The bot lane compares the ADCs only.
- * The pool is the opponent's league; with fewer than MIN_LEAD_GAMES games it widens to every league.
+ * The pool is the opponent's league; with fewer than MIN_SAMPLE_GAMES games it widens to every league.
  * Null when there is nothing to compare (a lane set without the compared position).
  */
 export function laneLead(
@@ -113,7 +112,7 @@ export function laneLead(
 
   let pool: LaneLeadResult["pool"] = "league";
   let found = samples(games, lane, ourChampion, theirChampion, range, league);
-  if (found.length < MIN_LEAD_GAMES) {
+  if (found.length < MIN_SAMPLE_GAMES) {
     pool = "all";
     found = samples(games, lane, ourChampion, theirChampion, range, null);
   }

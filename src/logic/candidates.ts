@@ -117,18 +117,31 @@ function pickLaneSet(lane: Lane, champions: GameRecord["teams"]["blue"]["champio
   return set;
 }
 
+export interface UsualPick {
+  set: LaneSet;
+  /** Games in which the opponent played exactly this set. */
+  games: number;
+  /** Finished games of the opponent in the range, the denominator of the share. */
+  total: number;
+  /** The other sets, most played first: the usual pick is a plurality, rarely a majority. */
+  others: { set: LaneSet; games: number }[];
+}
+
 /**
  * What the opponent is expected to play in a lane: the lane set they used most often in the range
  * (the most recent patch breaks a tie). Null when the opponent has no finished game in the range.
+ * `others` lists the runners-up so the screen can say how strong the usual pick really is.
  */
 export function expectedOpponentSet(
   games: readonly GameRecord[],
   opponentId: string,
   lane: Lane,
   range: PatchRange,
-): { set: LaneSet; games: number } | null {
+): UsualPick | null {
   const tally = new Map<string, { set: LaneSet; count: number; latest: string }>();
+  let total = 0;
   for (const { game, side } of opponentGames(games, opponentId, range)) {
+    total += 1;
     const set = pickLaneSet(lane, game.teams[side].champions);
     const key = setKey(lane, set);
     const entry = tally.get(key) ?? { set, count: 0, latest: game.patch };
@@ -141,7 +154,13 @@ export function expectedOpponentSet(
       b.count - a.count || comparePatch(b.latest, a.latest) || keyA.localeCompare(keyB),
   );
   const best = ranked[0]?.[1];
-  return best ? { set: best.set, games: best.count } : null;
+  if (!best) return null;
+  return {
+    set: best.set,
+    games: best.count,
+    total,
+    others: ranked.slice(1, 4).map(([, entry]) => ({ set: entry.set, games: entry.count })),
+  };
 }
 
 function rank<T>(items: readonly T[], key: (item: T) => string): { item: T; count: number }[] {
