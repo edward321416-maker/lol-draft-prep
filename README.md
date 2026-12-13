@@ -31,6 +31,8 @@ npm run dev        # http://localhost:5173
 | `npm run test:e2e` | The end-to-end flow (Playwright); builds the app and serves it on port 4179 |
 | `npm run screenshots` | Re-creates `docs/screenshots/` from the virtual data |
 | `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
+| `npm run local:report` | With `DRAFT_PREP_DATA_DIR` set: prints matched / judgeable / involved counts for chosen opponents with the app's default candidates (counts only) |
+| `npm run local:shots -- <folder>` | With `DRAFT_PREP_DATA_DIR` set: screenshots of the app on the local records, written to a folder **outside** the repository |
 
 ## What the screen shows
 
@@ -38,6 +40,8 @@ npm run dev        # http://localhost:5173
 - **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes.
 - **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so.
 - **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game and the game time. Reopening a memo restores them, even after the candidates were changed.
+
+Positions are drawn for the players named in an event; the others who were observed are dimmed. Some providers track movement only from a given game-clock second on (GRID: about 2:00). Before that second the timeline shows a hatched "no tracked movement" band, a scene inside it is tagged "Single snapshot", and a lane with no event says so on the map instead of drawing nothing. A record can state the second itself with `earlyCoverage.positionsFromSeconds`; without it the app assumes 120 for provider `grid` and 0 for everything else (`src/logic/positions.ts`).
 
 Everything is operable from the keyboard. On narrow screens the lane summary, the candidates and the evidence stack in that order. The UI is English; a Korean locale is available from the button in the header (all strings live in `src/i18n/`).
 
@@ -72,13 +76,23 @@ You can also put the line in an untracked `.env` file (see `.env.example`). When
 - The server exposes `GET /api/source` and `GET /api/games`; a static build without that server falls back to the fixtures.
 - To see what a folder looks like, run `npm run fixtures:export -- <folder>` and point the variable at it.
 
+What the screen does with a real, many-team data set:
+
+- The coach's own team (a name starting with "Cloud9", see `OWN_TEAM_NAME` in `src/logic/teams.ts`) is not offered as an opponent. The first opponent is the team the own team met most often, else the team with the most games.
+- The opponent picker is grouped by league, the own team's league first. A team is its id: a renamed team shows its newest name, and its games keep the name they were played under.
+- Patch numbers are compared as numbers (15.9 comes before 15.10, 15.x before 16.x). The default range is the newest three patches that have games, which can be very few games when a season ends with sparse patches; widen it in the header.
+- Starting candidates are the champions that most often faced the opponent's usual pick in the range, filled up with the most played champions of the range (never the opponent's own pick). They follow the range and the opponent until the coach edits that lane.
+- Many games have no event at all in a lane (early kills are rare). Those games count as "no fight recorded" and the map says that there is nothing to draw.
+
+`npm run local:report` and `npm run local:shots` print or draw numbers from the local records. Their output stays on your machine: `local:shots` refuses to write inside this repository.
+
 Derived data must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, `/data/`, `/derived/`, `/local-data/` and `.env` files out of the repository.
 
 ### The game record
 
 Defined twice, kept in step by tests: TypeScript types in [`src/model/game-record.ts`](src/model/game-record.ts) and a JSON Schema (draft 2020-12) in [`schema/game-record.schema.json`](schema/game-record.schema.json) that a Python pipeline can validate against. [`schema/examples/virtual-game.example.json`](schema/examples/virtual-game.example.json) is a small invented record.
 
-One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window, and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
+One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window (with an optional second from which movement is tracked), and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
 
 ## Project layout
 
