@@ -42,7 +42,14 @@ export const en = {
   versus: "vs",
 
   laneCard: {
-    unit: "Opponent jungler fights",
+    unit: "Opponent jungler came or fought",
+    pressure: "Jungler pressure",
+    pressureValue: (n: number, total: number) => `${n} / ${total} games`,
+    pressureLeague: (percent: number) => `league ${percent}%`,
+    pressureNone: "no games in range",
+    pressureFew: "few games",
+    pressureTitle:
+      "Share of the opponent's games in the patch range (this lane confirmed) in which its jungler came to the lane or fought there in the first 8 minutes. League: the same share for every team of the league.",
     noGames: "No games",
     notEnoughData: "Not enough data",
     judgeableOfMatched: (judgeable: number, matched: number) => `${judgeable} of ${matched} judgeable`,
@@ -67,10 +74,23 @@ export const en = {
     allUnjudgeable: (matched: number) => `Not enough early data in ${matched} ${matched === 1 ? "game" : "games"}`,
     reference: (n: number) => `League reference: ${n} ${n === 1 ? "game" : "games"}`,
     noReference: "No game in the league has this exact matchup",
-    unit: "Opponent jungler fights / matched games whose early game can be judged",
+    unit: "Opponent jungler came to the lane or fought / matched games whose early game can be judged",
     holdLabel: "Hold fixed",
     heldChampion: (position: string) => `Held ${position}`,
     empty: "The opponent has no finished games in these patches, so there is no usual pick to compare against.",
+    lead: {
+      label: "Gold lead at 10:00",
+      labelAdc: "ADC gold lead at 10:00",
+      games: (n: number) => `${n} ${n === 1 ? "game" : "games"}`,
+      interval: (low: string, high: string) => `95% [${low}, ${high}]`,
+      pair: (ours: string, theirs: string) => `${ours} vs ${theirs}`,
+      poolAll: "all leagues",
+      few: "few games",
+      none: (pair: string) => `No games with ${pair}`,
+      at900: (value: string) => `At 15:00 ${value}`,
+      title:
+        "Mean gold lead of the candidate over the opponent's usual pick (ADC against ADC in the bot lane) at 10:00 of game clock, from games with exactly this pair of champions (any team, either side) in the patch range. The pool is the opponent's league; with fewer than 5 games it widens to all leagues.",
+    },
   },
 
   evidence: {
@@ -79,7 +99,7 @@ export const en = {
     gameOption: (teams: string, game: number, patch: string, status: string, reference: boolean) =>
       `${reference ? "League reference · " : ""}${teams} · Game ${game} · ${patch} · ${status}`,
     status: {
-      fightAt: (clock: string) => `Jungler fight ${clock}`,
+      fightAt: (clock: string) => `Jungler at ${clock}`,
       noFight: "No fight recorded",
       coverage: "Not enough early data",
       laneUnclear: "Lane unclear",
@@ -96,8 +116,8 @@ export const en = {
     verdict: {
       involved: (champion: string, clocks: string[]) =>
         clocks.length === 1
-          ? `Opponent jungler (${champion}) joins the fight at ${clocks[0]}.`
-          : `Opponent jungler (${champion}) joins ${clocks.length} fights: ${clocks.join(", ")}.`,
+          ? `Opponent jungler (${champion}) came to the lane or fought there at ${clocks[0]}.`
+          : `Opponent jungler (${champion}) came to the lane or fought there ${clocks.length} times: ${clocks.join(", ")}.`,
       noFight: (window: string) => `No jungler fight recorded in this lane in the first ${window}.`,
       coverage: (until: string) =>
         `Not enough early data: this game is recorded only up to ${until}, so a missing fight proves nothing.`,
@@ -132,7 +152,7 @@ export const en = {
       kill: "Kill",
       fight: "Fight",
       dive: "Tower dive",
-      gank: "Gank",
+      gank: "Jungler arrives",
       standoff: "Lane standoff",
       rotation: "Jungler on the move",
       ward: "Ward placed",

@@ -5,7 +5,8 @@ import type { LaneAnalysis } from "../logic/analysis";
 import { LANE_POSITIONS, type Lane, type Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { setLabel } from "./format";
+import { MIN_LEAD_GAMES, type LeadStat } from "../logic/laneLead";
+import { setLabel, signed } from "./format";
 
 function candidateCount(t: Messages, analysis: LaneAnalysis) {
   const { counts, theirs, scope, rows } = analysis;
@@ -32,6 +33,52 @@ function candidateCount(t: Messages, analysis: LaneAnalysis) {
     note:
       counts.matched !== counts.judgeable ? t.candidates.judgeableOfMatched(counts.judgeable, counts.matched) : null,
   };
+}
+
+function interval(t: Messages, stat: LeadStat): string | null {
+  return stat.low === null || stat.high === null ? null : t.candidates.lead.interval(signed(stat.low), signed(stat.high));
+}
+
+/** The candidate's gold lead over the opponent's usual pick, with how many games it stands on. */
+function LeadBlock({ analysis, lane, slot }: { analysis: LaneAnalysis; lane: Lane; slot: number }) {
+  const { t } = useI18n();
+  const { lead } = analysis;
+  if (!lead) return null;
+  const copy = t.candidates.lead;
+  const pair = copy.pair(lead.champions[0], lead.champions[1]);
+  const label = lane === "bot" ? copy.labelAdc : copy.label;
+  const stat = lead.at600;
+  if (!stat) {
+    return (
+      <div className="lead muted" data-testid={`lead-${slot}`} title={copy.title}>
+        <p className="lead-head">
+          <span>{label}</span>
+        </p>
+        <p className="lead-detail">{copy.none(pair)}</p>
+      </div>
+    );
+  }
+  const few = stat.n < MIN_LEAD_GAMES;
+  const pool = lead.pool === "league" ? lead.league : copy.poolAll;
+  const later = lead.at900;
+  const laterText = later ? `${signed(later.mean)}${interval(t, later) ? ` · ${interval(t, later)}` : ""}` : null;
+  return (
+    <div className={`lead${few ? " muted" : ""}`} data-testid={`lead-${slot}`} title={copy.title}>
+      <p className="lead-head">
+        <span>{label}</span>
+        <strong>{signed(stat.mean)}</strong>
+      </p>
+      <p className="lead-detail">
+        {interval(t, stat) && <>{interval(t, stat)} · </>}
+        {copy.games(stat.n)}
+        {few && <span className="tag muted">{copy.few}</span>}
+      </p>
+      <p className="lead-detail">
+        {pair} · {pool}
+      </p>
+      {laterText && <p className="lead-detail">{copy.at900(laterText)}</p>}
+    </div>
+  );
 }
 
 export function CandidatePanel({
@@ -130,6 +177,7 @@ export function CandidatePanel({
                 </button>
               </div>
               {note && <p className="candidate-note">{note}</p>}
+              {view.hasLeads && <LeadBlock analysis={analysis} lane={lane} slot={slot} />}
             </div>
           );
         })}

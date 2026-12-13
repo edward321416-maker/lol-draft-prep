@@ -39,7 +39,14 @@ export const ko: Messages = {
   versus: "vs",
 
   laneCard: {
-    unit: "상대 정글 교전",
+    unit: "상대 정글러 방문·교전",
+    pressure: "정글 압박",
+    pressureValue: (n, total) => `${n} / ${total}세트`,
+    pressureLeague: (percent) => `리그 ${percent}%`,
+    pressureNone: "범위 안에 경기 없음",
+    pressureFew: "표본 적음",
+    pressureTitle:
+      "패치 범위에서 상대가 치른 세트(이 라인이 확인된 세트) 중 초반 8분 안에 상대 정글러가 이 라인에 왔거나 교전한 세트의 비율입니다. 리그: 같은 리그 모든 팀의 같은 비율입니다.",
     noGames: "표본 없음",
     notEnoughData: "기록 부족",
     judgeableOfMatched: (judgeable, matched) => `일치 ${matched}세트 중 ${judgeable}세트 판정`,
@@ -63,10 +70,23 @@ export const ko: Messages = {
     allUnjudgeable: (matched) => `일치 ${matched}세트 모두 초반 기록이 부족해요`,
     reference: (n) => `리그 참고 ${n}세트`,
     noReference: "같은 리그에도 이 구도의 경기가 없어요",
-    unit: "상대 정글 교전 세트 / 초반을 판정할 수 있는 일치 세트",
+    unit: "상대 정글러가 라인에 오거나 교전한 세트 / 초반을 판정할 수 있는 일치 세트",
     holdLabel: "고정할 포지션",
     heldChampion: (position) => `고정 ${position}`,
     empty: "이 패치 범위에 상대가 치른 경기가 없어서 비교할 기준 픽이 없어요.",
+    lead: {
+      label: "10분 골드 리드",
+      labelAdc: "원딜 10분 골드 리드",
+      games: (n) => `${n}세트`,
+      interval: (low, high) => `95% [${low}, ${high}]`,
+      pair: (ours, theirs) => `${ours} vs ${theirs}`,
+      poolAll: "모든 리그",
+      few: "표본 적음",
+      none: (pair) => `${pair} 경기 없음`,
+      at900: (value) => `15분 ${value}`,
+      title:
+        "후보가 상대 기준 픽을 10분(게임 시계)에 얼마나 앞섰는지의 평균 골드 리드입니다(바텀은 원딜 대 원딜). 패치 범위에서 정확히 이 챔피언 조합이 만난 세트(어느 팀이든, 어느 진영이든)를 모았습니다. 기본은 상대의 리그이고 5세트 미만이면 모든 리그로 넓힙니다.",
+    },
   },
 
   evidence: {
@@ -75,7 +95,7 @@ export const ko: Messages = {
     gameOption: (teams, game, patch, status, reference) =>
       `${reference ? "리그 참고 · " : ""}${teams} · ${game}세트 · ${patch} · ${status}`,
     status: {
-      fightAt: (clock) => `정글 교전 ${clock}`,
+      fightAt: (clock) => `정글러 ${clock}`,
       noFight: "교전 기록 없음",
       coverage: "초반 기록 부족",
       laneUnclear: "라인 불명확",
@@ -89,7 +109,7 @@ export const ko: Messages = {
     referenceNote: "다른 팀의 경기예요. 상대의 집계는 0세트로 유지돼요.",
     gameFacts: (blue, red, game, patch, league) => `${blue}(블루) vs ${red}(레드) · ${game}세트 · 패치 ${patch} · ${league}`,
     verdict: {
-      involved: (champion, clocks) => `상대 정글러(${champion})가 ${clocks.join(", ")}에 교전에 관여해요.`,
+      involved: (champion, clocks) => `상대 정글러(${champion})가 ${clocks.join(", ")}에 라인에 오거나 교전했어요.`,
       noFight: (window) => `초반 ${window} 동안 이 라인에서 정글 교전이 기록되지 않았어요.`,
       coverage: (until) => `초반 기록이 ${until}까지만 있어서, 교전이 없다고 판단할 수 없어요.`,
       laneUnclear: "이 세트는 라인 구도가 불명확해서 집계에서 뺐어요.",
@@ -123,7 +143,7 @@ export const ko: Messages = {
       kill: "킬",
       fight: "교전",
       dive: "포탑 다이브",
-      gank: "갱킹",
+      gank: "정글러 도착",
       standoff: "라인 대치",
       rotation: "정글러 이동",
       ward: "와드 설치",

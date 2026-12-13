@@ -27,6 +27,11 @@ test("scout a lane, open a League reference, save a memo and reopen it after the
   await expect(lanes.nth(1)).toContainText("2 / 2");
   await expect(lanes.nth(2)).toContainText("Ezreal · Braum");
   await expect(lanes.nth(2)).toContainText("2 / 3");
+  // The opponent's jungler pressure over all its games, next to the league's share (not tied to a candidate).
+  await expect(lanes.nth(0).getByTestId("lane-pressure")).toContainText("Jungler pressure 2 / 7 games · league 10%");
+  await expect(lanes.nth(1).getByTestId("lane-pressure")).toContainText("2 / 7 games");
+  await expect(lanes.nth(2).getByTestId("lane-pressure")).toContainText("Jungler pressure 3 / 8 games · league 27%");
+  await expect(lanes.nth(2)).toContainText("Opponent jungler came or fought");
   const heights = await lanes.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
   expect(new Set(heights).size).toBe(1);
 
@@ -35,10 +40,30 @@ test("scout a lane, open a League reference, save a memo and reopen it after the
   await page.keyboard.press("Enter");
   await expect(lanes.nth(0)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Top candidates" })).toBeVisible();
+  // The top lane opens on a visit by the jungler (a gank), shown as "Jungler arrives".
+  await expect(page.locator(".map-clock")).toHaveText("3:08");
+  await expect(page.getByRole("button", { name: /Jungler arrives/ })).toHaveAttribute("aria-pressed", "true");
+  // Few games behind the top-lane lead: the value is muted, labelled, and the pool says "all leagues".
+  const topLead = page.getByTestId("lead-0");
+  await expect(topLead).toContainText("Gold lead at 10:00");
+  await expect(topLead).toContainText("Renekton vs Gnar · all leagues");
+  await expect(topLead).toContainText("few games");
+  await expect(topLead).toHaveClass(/muted/);
   await expect(lanes.nth(1)).toContainText("2 / 2");
   await expect(lanes.nth(2)).toContainText("2 / 3");
   await lanes.nth(2).click();
   await expect(page.getByRole("heading", { name: "Bot candidates" })).toBeVisible();
+
+  // Both bot candidates share the ADC, so the lead (ADC against ADC) comes from the league's games: no "few games".
+  for (const slot of [0, 1]) {
+    const lead = page.getByTestId(`lead-${slot}`);
+    await expect(lead).toContainText("ADC gold lead at 10:00");
+    await expect(lead).toContainText("10 games");
+    await expect(lead).toContainText("Ezreal vs Lucian · Harbor League");
+    await expect(lead).toContainText("At 15:00");
+    await expect(lead).not.toContainText("few games");
+    await expect(lead).not.toHaveClass(/muted/);
+  }
 
   // The first game opens on the 3:42 dive.
   await expect(page.locator(".map-clock")).toHaveText("3:42");
@@ -53,7 +78,9 @@ test("scout a lane, open a League reference, save a memo and reopen it after the
   await expect(page.locator(".candidate").nth(1)).toContainText("League reference: 2 games");
   await expect(lanes.nth(2)).toContainText("No games");
   await expect(page.locator(".case-select option:checked")).toContainText("League reference · Delta Drift vs Lantern Club");
-  await expect(page.locator(".verdict")).toContainText("joins 2 fights: 3:42, 4:18");
+  await expect(page.locator(".verdict")).toContainText("came to the lane or fought there 2 times: 3:42, 4:18");
+  // The 4:18 fight has a kill row at the same second; the timeline shows the fight once.
+  await expect(page.getByRole("group", { name: "Scenes before and after the fight" }).getByRole("button")).toHaveCount(4);
 
   // 4. Open the 3:42 and the 4:18 scene.
   const scenes = page.getByRole("group", { name: "Scenes before and after the fight" });

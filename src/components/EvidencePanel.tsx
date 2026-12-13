@@ -16,10 +16,10 @@ function verdictText(t: Messages, row: JudgedMatch, lane: Lane): string {
   const { judgement, game, opponentSide } = row;
   switch (judgement.state) {
     case "involved":
-      return t.evidence.verdict.involved(
-        game.teams[opponentSide].champions.jungle,
-        judgement.fights.map((fight) => formatClock(fight.t)),
-      );
+      // A kill row next to a fight is the same moment: list each second once.
+      return t.evidence.verdict.involved(game.teams[opponentSide].champions.jungle, [
+        ...new Set(judgement.fights.map((fight) => formatClock(fight.t))),
+      ]);
     case "no_fight":
       return t.evidence.verdict.noFight(formatClock(EARLY_WINDOW_SECONDS));
     case "insufficient":
@@ -173,7 +173,7 @@ export function EvidencePanel({
                         <span>
                           <strong>
                             {sceneTitle(t, entry)}
-                            {entry.engages && <span className="tag">{t.timeline.jungleTag}</span>}
+                            {entry.engages && entry.event.type !== "gank" && <span className="tag">{t.timeline.jungleTag}</span>}
                             {entry.event.positions.status === "none" ? (
                               <span className="tag muted">{t.timeline.noPositionTag}</span>
                             ) : (

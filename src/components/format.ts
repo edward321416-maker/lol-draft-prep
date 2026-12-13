@@ -58,3 +58,9 @@ export function sceneParticipants(
   if (ourList.length) parts.push(`${t.map.key.ours}: ${ourList.join(", ")}`);
   return parts.join(" · ");
 }
+
+/** A number with its sign for a lead: +138, -52, 0. */
+export function signed(value: number): string {
+  const rounded = Math.round(value);
+  return rounded > 0 ? `+${rounded}` : String(rounded);
+}
