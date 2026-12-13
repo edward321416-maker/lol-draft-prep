@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cloud9-draft-prep.invalid/schema/game-record.schema.json",
+  "title": "Cloud9 Draft Prep game record",
+  "description": "One finished, unfinished or invalid League of Legends game with the champions by position, the lane assignment status and the early-game events the app needs. A derived-data folder holds either one record per .json file or one JSON array of records per file. Mirrors src/model/game-record.ts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "gameId",
+    "source",
+    "league",
+    "patch",
+    "gameNumber",
+    "status",
+    "teams",
+    "laneAssignment",
+    "earlyCoverage",
+    "earlyEvents"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "gameId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique inside the data set. Used by memos to reopen the game."
+    },
+    "source": { "$ref": "#/$defs/source" },
+    "league": { "type": "string", "minLength": 1 },
+    "patch": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$",
+      "description": "Patch as major.minor, for example 26.19."
+    },
+    "gameNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Game number inside the series, starting at 1."
+    },
+    "status": {
+      "enum": ["finished", "unfinished", "invalid"],
+      "description": "Only finished games are counted."
+    },
+    "teams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blue", "red"],
+      "properties": {
+        "blue": { "$ref": "#/$defs/team" },
+        "red": { "$ref": "#/$defs/team" }
+      }
+    },
+    "laneAssignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top", "mid", "bot"],
+      "properties": {
+        "top": { "$ref": "#/$defs/laneAssignmentStatus" },
+        "mid": { "$ref": "#/$defs/laneAssignmentStatus" },
+        "bot": { "$ref": "#/$defs/laneAssignmentStatus" }
+      },
+      "description": "Whether the pipeline could confirm who stood in each lane. Lanes that are not confirmed are left out of the jungler count."
+    },
+    "earlyCoverage": { "$ref": "#/$defs/earlyCoverage" },
+    "earlyEvents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/earlyEvent" }
+    }
+  },
+  "$defs": {
+    "side": { "enum": ["blue", "red"] },
+    "position": { "enum": ["top", "jungle", "mid", "adc", "support"] },
+    "lane": { "enum": ["top", "mid", "bot"] },
+    "laneAssignmentStatus": { "enum": ["confirmed", "unclear", "swapped"] },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "seriesId", "gameId"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1, "description": "For example virtual or grid." },
+        "seriesId": { "type": "string", "minLength": 1 },
+        "gameId": { "type": "string", "minLength": 1 }
+      }
+    },
+    "team": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "champions"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "champions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["top", "jungle", "mid", "adc", "support"],
+          "properties": {
+            "top": { "type": "string", "minLength": 1 },
+            "jungle": { "type": "string", "minLength": 1 },
+            "mid": { "type": "string", "minLength": 1 },
+            "adc": { "type": "string", "minLength": 1 },
+            "support": { "type": "string", "minLength": 1 }
+          },
+          "description": "Champion display names by position."
+        }
+      }
+    },
+    "earlyCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fromSeconds", "toSeconds"],
+      "properties": {
+        "fromSeconds": { "type": "number", "minimum": 0 },
+        "toSeconds": { "type": "number", "minimum": 0 }
+      },
+      "description": "Game-clock window (seconds) the early data really covers. A game whose window stops before 480 s and shows no jungler fight cannot be judged."
+    },
+    "participants": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blue", "red"],
+      "properties": {
+        "blue": { "type": "array", "items": { "$ref": "#/$defs/position" }, "uniqueItems": true },
+        "red": { "type": "array", "items": { "$ref": "#/$defs/position" }, "uniqueItems": true }
+      }
+    },
+    "playerPosition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["side", "position", "x", "y"],
+      "properties": {
+        "side": { "$ref": "#/$defs/side" },
+        "position": { "$ref": "#/$defs/position" },
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "description": "Normalised map coordinates. Origin is the blue base corner (bottom left); x grows to the right, y grows up."
+    },
+    "eventPositions": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "players"],
+          "properties": {
+            "status": { "const": "observed" },
+            "players": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/playerPosition" },
+              "description": "Players whose position was observed. Players that are not listed were not observed."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": { "status": { "const": "none" } }
+        }
+      ]
+    },
+    "earlyEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "lane", "zone", "type", "participants", "positions"],
+      "properties": {
+        "t": { "type": "number", "minimum": 0, "description": "Game clock in seconds." },
+        "lane": {
+          "oneOf": [{ "$ref": "#/$defs/lane" }, { "type": "null" }],
+          "description": "Lane the event belongs to, or null when it is not tied to top, mid or bot."
+        },
+        "zone": { "enum": ["lane", "river", "jungle", "base"] },
+        "type": {
+          "enum": ["kill", "fight", "dive", "gank", "standoff", "rotation", "ward", "objective"],
+          "description": "kill, fight, dive and gank are combat events and can count as jungler involvement."
+        },
+        "participants": { "$ref": "#/$defs/participants" },
+        "positions": { "$ref": "#/$defs/eventPositions" }
+      }
+    }
+  }
+}

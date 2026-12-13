@@ -1,0 +1,259 @@
+import {
+  LANE_POSITIONS,
+  SCHEMA_VERSION,
+  type Champions,
+  type EarlyEvent,
+  type EventType,
+  type GameRecord,
+  type GameStatus,
+  type Lane,
+  type LaneAssignmentStatus,
+  type PlayerPosition,
+  type Position,
+  type Side,
+  type Zone,
+} from "../../model/game-record";
+
+/**
+ * Helpers that turn a short description of a virtual game into a full game record.
+ * Everything here is invented: the teams, the leagues and the events. Champion names are real.
+ */
+
+export const TEAMS = {
+  HAW: { id: "harbor-hawks", name: "Harbor Hawks" },
+  DEL: { id: "delta-drift", name: "Delta Drift" },
+  LAN: { id: "lantern-club", name: "Lantern Club" },
+  NOR: { id: "northwind", name: "Northwind" },
+  COP: { id: "copperline", name: "Copperline" },
+  FOX: { id: "summit-foxes", name: "Summit Foxes" },
+  OWL: { id: "iron-owls", name: "Iron Owls" },
+  KES: { id: "kestrel-club", name: "Kestrel Club" },
+} as const;
+
+export type TeamKey = keyof typeof TEAMS;
+
+export const LEAGUES = {
+  harbor: "Harbor League",
+  summit: "Summit League",
+} as const;
+
+export type LeagueKey = keyof typeof LEAGUES;
+
+/** Event shorthand kinds. */
+type Kind =
+  | "S" // laners face each other
+  | "R" // a jungler shows up in the river next to the lane
+  | "W" // a jungler places a ward in the river
+  | "K" // a fight in the lane without a jungler
+  | "D" // a dive in the lane with a jungler
+  | "F" // a fight in the river with a jungler
+  | "G" // a gank in the lane
+  | "O"; // an objective that belongs to no lane
+
+export interface Ev {
+  kind: Kind;
+  t: number;
+  /** The team whose jungler takes part. */
+  jg?: TeamKey;
+  /** "none": no position was recorded. "partial": the jungler (or one laner) is missing. */
+  pos?: "none" | "partial";
+}
+
+export const S = (t: number, pos?: Ev["pos"]): Ev => ({ kind: "S", t, pos });
+export const R = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "R", t, jg, pos });
+export const W = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "W", t, jg, pos });
+export const K = (t: number, pos?: Ev["pos"]): Ev => ({ kind: "K", t, pos });
+export const D = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "D", t, jg, pos });
+export const F = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "F", t, jg, pos });
+export const G = (t: number, jg: TeamKey, pos?: Ev["pos"]): Ev => ({ kind: "G", t, jg, pos });
+export const O = (t: number): Ev => ({ kind: "O", t });
+
+export interface GameSpec {
+  /** Number used to build the ids. */
+  n: number;
+  series: number;
+  /** Game number inside the series. */
+  game: number;
+  league: LeagueKey;
+  patch: string;
+  /** Team and champions as "Top/Jungle/Mid/ADC/Support". */
+  blue: [TeamKey, string];
+  red: [TeamKey, string];
+  status?: GameStatus;
+  lanes?: Partial<Record<Lane, Ev[]>>;
+  assignment?: Partial<Record<Lane, LaneAssignmentStatus>>;
+  coverage?: [number, number];
+}
+
+const FOCUS: Record<Lane, [number, number]> = {
+  top: [0.34, 0.81],
+  mid: [0.5, 0.5],
+  bot: [0.66, 0.19],
+};
+
+/** Where the river runs past each lane. */
+const RIVER: Record<Lane, [number, number]> = {
+  top: [0.29, 0.69],
+  mid: [0.47, 0.56],
+  bot: [0.62, 0.31],
+};
+
+const SIGN: Record<Side, number> = { blue: -1, red: 1 };
+
+function clamp(value: number): number {
+  return Math.round(Math.min(0.98, Math.max(0.02, value)) * 1000) / 1000;
+}
+
+function champions(spec: string): Champions {
+  const [top, jungle, mid, adc, support] = spec.split("/");
+  if (!top || !jungle || !mid || !adc || !support) throw new Error(`Bad champion spec: ${spec}`);
+  return { top, jungle, mid, adc, support };
+}
+
+function sideOf(key: TeamKey | undefined, blue: TeamKey): Side {
+  return key === blue ? "blue" : "red";
+}
+
+function place(
+  side: Side,
+  position: Position,
+  lane: Lane,
+  zone: Zone,
+  t: number,
+): PlayerPosition {
+  const sign = SIGN[side];
+  const [baseX, baseY] = zone === "river" ? RIVER[lane] : FOCUS[lane];
+  // A little deterministic wobble so two events do not draw the same picture.
+  const wobble = ((t * 7) % 5) - 2;
+  const lateral = lane === "bot" ? [0.045, -0.01] : lane === "top" ? [0.04, 0.012] : [0.034, 0.034];
+  let dx = sign * lateral[0]! + wobble * 0.003;
+  let dy = sign * lateral[1]! - wobble * 0.002;
+  if (position === "support") {
+    dx += sign * -0.016;
+    dy += 0.032;
+  }
+  if (position === "jungle") {
+    dx = wobble * 0.004;
+    dy = zone === "river" ? 0.045 * sign : 0.075;
+  }
+  return { side, position, x: clamp(baseX + dx), y: clamp(baseY + dy) };
+}
+
+function laneParticipants(lane: Lane): Position[] {
+  return [...LANE_POSITIONS[lane]];
+}
+
+function buildEvent(lane: Lane | null, ev: Ev, blue: TeamKey): EarlyEvent {
+  const jgSide = sideOf(ev.jg, blue);
+  const participants = { blue: [] as Position[], red: [] as Position[] };
+  let type: EventType;
+  let zone: Zone;
+  const laners = lane ? laneParticipants(lane) : [];
+  switch (ev.kind) {
+    case "S":
+      type = "standoff";
+      zone = "lane";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      break;
+    case "R":
+      type = "rotation";
+      zone = "river";
+      participants[jgSide] = ["jungle"];
+      break;
+    case "W":
+      type = "ward";
+      zone = "river";
+      participants[jgSide] = ["jungle"];
+      break;
+    case "K":
+      type = "fight";
+      zone = "lane";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      break;
+    case "D":
+      type = "dive";
+      zone = "lane";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      participants[jgSide] = [...laners, "jungle"];
+      break;
+    case "G":
+      type = "gank";
+      zone = "lane";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      participants[jgSide] = [...laners, "jungle"];
+      break;
+    case "F":
+      type = "fight";
+      zone = "river";
+      participants.blue = [...laners];
+      participants.red = [...laners];
+      participants[jgSide] = [...laners, "jungle"];
+      break;
+    case "O":
+      type = "objective";
+      zone = "jungle";
+      break;
+  }
+
+  if (ev.pos === "none" || !lane) {
+    return { t: ev.t, lane, zone, type, participants, positions: { status: "none" } };
+  }
+
+  const players: PlayerPosition[] = [];
+  for (const side of ["blue", "red"] as const) {
+    for (const position of participants[side]) players.push(place(side, position, lane, zone, ev.t));
+  }
+  if (ev.kind === "R" || ev.kind === "W") {
+    // The jungler is the only participant, but the laners are still on the map where they stand.
+    for (const side of ["blue", "red"] as const) {
+      for (const position of laners) players.push(place(side, position, lane, "lane", ev.t));
+    }
+  }
+  if (ev.pos === "partial") {
+    // One player was not seen: the jungler when there is one, otherwise the last player listed.
+    const missing = players.findIndex((p) => p.position === "jungle");
+    players.splice(missing >= 0 ? missing : players.length - 1, 1);
+  }
+  return { t: ev.t, lane, zone, type, participants, positions: { status: "observed", players } };
+}
+
+export function buildGame(spec: GameSpec): GameRecord {
+  const [blueKey, blueChamps] = spec.blue;
+  const [redKey, redChamps] = spec.red;
+  const id = `VG-${String(spec.n).padStart(3, "0")}`;
+  const seriesId = `VS-${String(spec.series).padStart(2, "0")}`;
+  const lanes: Record<Lane, Ev[]> = {
+    top: spec.lanes?.top ?? [S(120)],
+    mid: spec.lanes?.mid ?? [S(130)],
+    bot: spec.lanes?.bot ?? [S(140)],
+  };
+  const earlyEvents: EarlyEvent[] = [];
+  for (const lane of ["top", "mid", "bot"] as const) {
+    for (const ev of lanes[lane]) earlyEvents.push(buildEvent(ev.kind === "O" ? null : lane, ev, blueKey));
+  }
+  const [from, to] = spec.coverage ?? [0, 480];
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    gameId: id,
+    source: { provider: "virtual", seriesId, gameId: `${seriesId}-G${spec.game}` },
+    league: LEAGUES[spec.league],
+    patch: spec.patch,
+    gameNumber: spec.game,
+    status: spec.status ?? "finished",
+    teams: {
+      blue: { ...TEAMS[blueKey], champions: champions(blueChamps) },
+      red: { ...TEAMS[redKey], champions: champions(redChamps) },
+    },
+    laneAssignment: {
+      top: spec.assignment?.top ?? "confirmed",
+      mid: spec.assignment?.mid ?? "confirmed",
+      bot: spec.assignment?.bot ?? "confirmed",
+    },
+    earlyCoverage: { fromSeconds: from, toSeconds: to },
+    earlyEvents,
+  };
+}

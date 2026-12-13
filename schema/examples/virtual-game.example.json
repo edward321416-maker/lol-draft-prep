@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "gameId": "EXAMPLE-001",
+  "source": { "provider": "virtual", "seriesId": "EXAMPLE-S1", "gameId": "EXAMPLE-S1-G2" },
+  "league": "Example League",
+  "patch": "26.19",
+  "gameNumber": 2,
+  "status": "finished",
+  "teams": {
+    "blue": {
+      "id": "example-blue",
+      "name": "Example Blue",
+      "champions": { "top": "Renekton", "jungle": "Sejuani", "mid": "Ahri", "adc": "Ezreal", "support": "Braum" }
+    },
+    "red": {
+      "id": "example-red",
+      "name": "Example Red",
+      "champions": { "top": "Gnar", "jungle": "Vi", "mid": "Taliyah", "adc": "Lucian", "support": "Nami" }
+    }
+  },
+  "laneAssignment": { "top": "confirmed", "mid": "confirmed", "bot": "confirmed" },
+  "earlyCoverage": { "fromSeconds": 0, "toSeconds": 480 },
+  "earlyEvents": [
+    {
+      "t": 170,
+      "lane": "bot",
+      "zone": "lane",
+      "type": "standoff",
+      "participants": { "blue": ["adc", "support"], "red": ["adc", "support"] },
+      "positions": {
+        "status": "observed",
+        "players": [
+          { "side": "blue", "position": "adc", "x": 0.615, "y": 0.18 },
+          { "side": "blue", "position": "support", "x": 0.6, "y": 0.22 },
+          { "side": "red", "position": "adc", "x": 0.705, "y": 0.2 },
+          { "side": "red", "position": "support", "x": 0.68, "y": 0.24 }
+        ]
+      }
+    },
+    {
+      "t": 222,
+      "lane": "bot",
+      "zone": "lane",
+      "type": "dive",
+      "participants": { "blue": ["adc", "support"], "red": ["adc", "support", "jungle"] },
+      "positions": { "status": "none" }
+    }
+  ]
+}
