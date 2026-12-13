@@ -1,0 +1,69 @@
+import { analyzeLane, type LaneAnalysis } from "../logic/analysis";
+import type { JudgedMatch } from "../logic/judge";
+import { listPatches } from "../logic/patch";
+import { buildScenes, defaultScene, type Scene } from "../logic/scenes";
+import { listTeams, type TeamSummary } from "../logic/teams";
+import { LANES, type GameRecord, type Lane, type LaneSet } from "../model/game-record";
+import type { AppState } from "./app";
+
+export interface EvidenceView {
+  /** Games to choose from, best first. */
+  rows: JudgedMatch[];
+  row: JudgedMatch | null;
+  scenes: Scene[];
+  scene: Scene | null;
+  /** The game a memo asked for is not in the current list (the data or the filters changed). */
+  missing: boolean;
+}
+
+export interface AppView {
+  teams: TeamSummary[];
+  patches: string[];
+  opponent: TeamSummary | undefined;
+  analyses: Record<Lane, LaneAnalysis>;
+  /** The champion set of the active candidate in each lane. */
+  ours: Record<Lane, LaneSet>;
+  current: LaneAnalysis;
+  evidence: EvidenceView;
+}
+
+export function deriveView(games: readonly GameRecord[], state: AppState): AppView {
+  const teams = listTeams(games);
+  const opponent = teams.find((team) => team.id === state.opponentId);
+  const target = { id: state.opponentId, league: opponent?.league ?? "" };
+
+  const analyses = {} as Record<Lane, LaneAnalysis>;
+  const ours = {} as Record<Lane, LaneSet>;
+  for (const lane of LANES) {
+    const laneState = state.lanes[lane];
+    ours[lane] = laneState.slots[laneState.active];
+    analyses[lane] = analyzeLane(games, target, lane, ours[lane], state.range);
+  }
+
+  const current = analyses[state.lane];
+  const rows = current.rows;
+  const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
+  const row = chosen ?? rows[0] ?? null;
+  const scenes = row ? buildScenes(row.game, state.lane, row.opponentSide) : [];
+  const picked =
+    state.evidence.eventIndex === null
+      ? undefined
+      : scenes.find((scene) => scene.eventIndex === state.evidence.eventIndex);
+  const scene = picked ?? defaultScene(scenes) ?? null;
+
+  return {
+    teams,
+    patches: listPatches(games),
+    opponent,
+    analyses,
+    ours,
+    current,
+    evidence: {
+      rows,
+      row,
+      scenes,
+      scene,
+      missing: state.evidence.gameId !== null && chosen === undefined,
+    },
+  };
+}

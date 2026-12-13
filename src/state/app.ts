@@ -1,0 +1,198 @@
+import {
+  championPool,
+  expectedOpponentSet,
+  holdPosition,
+  setFixedChampion,
+  suggestCandidates,
+  swapCandidate,
+  type LaneCandidates,
+} from "../logic/candidates";
+import { sameSet } from "../logic/matching";
+import { defaultPatchRange, listPatches, normalizeRange, type PatchRange } from "../logic/patch";
+import { defaultOpponent, listTeams } from "../logic/teams";
+import { resolveSceneIndex, type DraftMemo } from "../memo/memo";
+import {
+  LANE_POSITIONS,
+  LANES,
+  type GameRecord,
+  type Lane,
+  type Position,
+} from "../model/game-record";
+
+export interface LaneState extends LaneCandidates {
+  /** Which candidate the lane summary and the evidence follow. */
+  active: 0 | 1;
+}
+
+/** The game and scene the coach opened. `null` means "the default one for the current list". */
+export interface EvidenceSelection {
+  gameId: string | null;
+  eventIndex: number | null;
+}
+
+export interface AppState {
+  opponentId: string;
+  range: PatchRange;
+  lane: Lane;
+  lanes: Record<Lane, LaneState>;
+  evidence: EvidenceSelection;
+}
+
+export type Action =
+  | { type: "setOpponent"; opponentId: string }
+  | { type: "setRange"; moved: "from" | "to"; patch: string }
+  | { type: "selectLane"; lane: Lane }
+  | { type: "setActive"; slot: 0 | 1 }
+  | { type: "setCandidate"; slot: 0 | 1; champion: string }
+  | { type: "setFixedChampion"; champion: string }
+  | { type: "setFixedPosition"; position: Position }
+  | { type: "selectGame"; gameId: string }
+  | { type: "selectScene"; gameId: string; eventIndex: number }
+  | { type: "restoreMemo"; memo: DraftMemo };
+
+const NO_EVIDENCE: EvidenceSelection = { gameId: null, eventIndex: null };
+
+function championPools(games: readonly GameRecord[]): Record<Position, string[]> {
+  return {
+    top: championPool(games, "top"),
+    jungle: championPool(games, "jungle"),
+    mid: championPool(games, "mid"),
+    adc: championPool(games, "adc"),
+    support: championPool(games, "support"),
+  };
+}
+
+function suggestAll(
+  games: readonly GameRecord[],
+  opponentId: string,
+  range: PatchRange,
+): Record<Lane, LaneState> {
+  const pool = championPools(games);
+  const lanes = {} as Record<Lane, LaneState>;
+  for (const lane of LANES) {
+    const theirs = expectedOpponentSet(games, opponentId, lane, range)?.set ?? null;
+    lanes[lane] = { ...suggestCandidates(games, opponentId, lane, theirs, range, pool), active: 0 };
+  }
+  return lanes;
+}
+
+export function createInitialState(games: readonly GameRecord[]): AppState {
+  const opponent = defaultOpponent(listTeams(games));
+  const range = defaultPatchRange(listPatches(games));
+  const opponentId = opponent?.id ?? "";
+  return {
+    opponentId,
+    range,
+    lane: "bot",
+    lanes: suggestAll(games, opponentId, range),
+    evidence: NO_EVIDENCE,
+  };
+}
+
+/**
+ * Puts a remembered champion set back into a lane. If it is already one of the two candidates that
+ * candidate becomes active; otherwise it replaces the active one. In the bot lane both candidates
+ * keep sharing the held champion.
+ */
+function applyCandidateSet(
+  state: LaneState,
+  lane: Lane,
+  set: DraftMemo["ours"],
+  fixed: Position | null,
+): LaneState {
+  const held = lane === "bot" ? (fixed ?? state.fixed) : undefined;
+  let slots = [...state.slots] as LaneState["slots"];
+  let active = state.active;
+  const existing = slots.findIndex((slot) => sameSet(lane, slot, set));
+  if (existing >= 0) active = existing as 0 | 1;
+  else slots[active] = { ...set };
+  if (held) {
+    const heldChampion = slots[active][held];
+    if (heldChampion) {
+      slots = slots.map((slot) => ({ ...slot, [held]: heldChampion })) as LaneState["slots"];
+    }
+  }
+  return { slots, active, ...(held ? { fixed: held } : {}) };
+}
+
+export function createReducer(games: readonly GameRecord[]) {
+  return function reduce(state: AppState, action: Action): AppState {
+    switch (action.type) {
+      case "setOpponent":
+        return {
+          ...state,
+          opponentId: action.opponentId,
+          lanes: suggestAll(games, action.opponentId, state.range),
+          evidence: NO_EVIDENCE,
+        };
+
+      case "setRange": {
+        const range = normalizeRange({ ...state.range, [action.moved]: action.patch }, action.moved);
+        return { ...state, range, evidence: NO_EVIDENCE };
+      }
+
+      case "selectLane":
+        return { ...state, lane: action.lane, evidence: NO_EVIDENCE };
+
+      case "setActive":
+        return {
+          ...state,
+          lanes: { ...state.lanes, [state.lane]: { ...state.lanes[state.lane], active: action.slot } },
+          evidence: NO_EVIDENCE,
+        };
+
+      case "setCandidate": {
+        const current = state.lanes[state.lane];
+        const slots = [...current.slots] as LaneState["slots"];
+        slots[action.slot] = swapCandidate(slots[action.slot], state.lane, current.fixed, action.champion);
+        return {
+          ...state,
+          lanes: { ...state.lanes, [state.lane]: { ...current, slots, active: action.slot } },
+          evidence: NO_EVIDENCE,
+        };
+      }
+
+      case "setFixedChampion": {
+        const current = state.lanes.bot;
+        return {
+          ...state,
+          lanes: { ...state.lanes, bot: { ...setFixedChampion(current, action.champion), active: current.active } },
+          evidence: NO_EVIDENCE,
+        };
+      }
+
+      case "setFixedPosition": {
+        const current = state.lanes.bot;
+        const moving = LANE_POSITIONS.bot.find((position) => position !== action.position)!;
+        const next = holdPosition(current, current.active, action.position, championPool(games, moving));
+        return {
+          ...state,
+          lanes: { ...state.lanes, bot: { ...next, active: current.active } },
+          evidence: NO_EVIDENCE,
+        };
+      }
+
+      case "selectGame":
+        return { ...state, evidence: { gameId: action.gameId, eventIndex: null } };
+
+      case "selectScene":
+        return { ...state, evidence: { gameId: action.gameId, eventIndex: action.eventIndex } };
+
+      case "restoreMemo": {
+        const { memo } = action;
+        const game = memo.evidence ? games.find((g) => g.gameId === memo.evidence?.gameId) : undefined;
+        const eventIndex = game && memo.evidence ? resolveSceneIndex(game, memo.lane, memo.evidence) : null;
+        return {
+          opponentId: memo.opponent.id,
+          range: memo.range,
+          lane: memo.lane,
+          lanes: {
+            ...state.lanes,
+            [memo.lane]: applyCandidateSet(state.lanes[memo.lane], memo.lane, memo.ours, memo.fixed),
+          },
+          evidence: { gameId: memo.evidence?.gameId ?? null, eventIndex },
+        };
+      }
+    }
+  };
+}
