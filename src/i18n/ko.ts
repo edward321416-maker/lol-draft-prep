@@ -6,6 +6,10 @@ export const ko: Messages = {
   pageTitle: "라인 스카우팅",
   skipToContent: "라인 비교로 건너뛰기",
   loading: "경기를 불러오는 중…",
+  error: {
+    body: "화면을 그리다가 문제가 생겼어요. 새로고침하면 대부분 해결되고 저장한 메모는 그대로예요.",
+    reload: "새로고침",
+  },
   loadFailed: (message) => `경기를 불러오지 못했어요: ${message}`,
   noGames: "데이터 소스에 경기가 없어요.",
 
@@ -146,6 +150,8 @@ export const ko: Messages = {
   timeline: {
     group: "교전 전후 시점",
     empty: "이 세트의 이 라인에는 기록된 이벤트가 없어요.",
+    gankOpponent: "상대 정글러 도착",
+    gankCandidate: "후보 쪽 정글러 도착",
     noPositionTag: "위치 없음",
     snapshotTag: "한 시점 위치",
     gapBand: (until) => `0:00–${until} · 이동 추적 없음`,
@@ -192,6 +198,27 @@ export const ko: Messages = {
     setsLine: (ours, theirs) => `${ours} vs ${theirs}`,
     savedAt: (date) => `${date} 저장`,
     ariaItem: (opponent, lane) => `메모: ${opponent}, ${lane}`,
+  },
+
+  decision: {
+    edgeTitle: "골드 리드 우위",
+    clear: (slot, ahead, behind) =>
+      `${slot} 후보가 10분 골드에서 분명히 앞서요(${ahead} 대 ${behind}). 두 구간이 겹치지 않아요.`,
+    slight: (slot, ahead, behind) =>
+      `${slot} 후보가 10분 골드에서 앞서지만(${ahead} 대 ${behind}) 구간이 겹쳐서 차이가 우연일 수 있어요.`,
+    same: "두 후보의 원딜이 같아서 골드 리드로는 가를 수 없어요.",
+    few: "한쪽 리드가 5세트 미만에 기대고 있어서 어느 쪽도 우위로 보지 않아요.",
+    missing: "비교할 골드 리드가 없어요.",
+    level: "두 골드 리드가 같아요.",
+    showScenes: "장면 보기",
+    showingScenes: "장면 표시 중",
+    columns: {
+      lane: "라인",
+      usual: "상대",
+      candidateA: "후보 A",
+      candidateB: "후보 B",
+      edge: "우위",
+    },
   },
 
   footer: {

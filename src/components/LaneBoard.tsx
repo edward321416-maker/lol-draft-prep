@@ -44,7 +44,7 @@ const percent = (share: number) => Math.round(share * 100);
  * How often the opponent's jungler came or fought in this lane over all its games, with a 95% interval,
  * next to the league's share and whether the two really differ.
  */
-function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; windowSeconds: number }) {
+export function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; windowSeconds: number }) {
   const { t } = useI18n();
   const { team } = pressure;
   const summary = describePressure(pressure);
@@ -54,6 +54,7 @@ function Pressure({ pressure, windowSeconds }: { pressure: LanePressure; windowS
       className={`lane-pressure${few ? " few" : ""}`}
       title={t.laneCard.pressureTitle(t.conditions.windowName(windowSeconds))}
       data-testid="lane-pressure"
+      data-fact="pressure"
     >
       <span className="pressure-label">{t.laneCard.pressure}</span>{" "}
       {team.judged === 0 ? (
@@ -99,6 +100,7 @@ export function LaneBoard({
             type="button"
             className="lane"
             data-lane={lane}
+            data-slot={state.lanes[lane].active}
             aria-pressed={state.lane === lane}
             onClick={() => dispatch({ type: "selectLane", lane })}
           >
@@ -108,7 +110,7 @@ export function LaneBoard({
               <span className="versus">{t.versus}</span>
               <span>{analysis.theirs ? setLabel(lane, analysis.theirs) : "—"}</span>
             </span>
-            <span className="lane-rate">
+            <span className="lane-rate" data-fact="count">
               {rate}
               <small>{t.laneCard.unit(t.conditions.windowName(state.window))}</small>
             </span>

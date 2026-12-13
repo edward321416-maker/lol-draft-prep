@@ -1,0 +1,63 @@
+# Design comparison: three layouts for the coach's draft decision
+
+All three are the real app on the virtual games, not mock-ups. They differ only in how the same facts are arranged.
+Open them with `?layout=a`, `?layout=b` or `?layout=c` (c is the default), or regenerate the captures and the numbers below with
+
+```sh
+npm run design:compare      # builds the app, serves it on port 4179, writes this folder
+```
+
+| | A. Lane strip and side panel | B. Decision table | C. Lane columns (adopted) |
+| --- | --- | --- | --- |
+| Idea | The approved first screen: a strip of three lane cards, the candidates of the selected lane in a side panel | One table, a row per lane: opponent, candidate A, candidate B, edge | Three equal columns side by side, each with the lane's facts and both candidates, edge line at the bottom |
+| First screen, 1440x900 | ![A](a-1440x900-first-screen.png) | ![B](b-1440x900-first-screen.png) | ![C](c-1440x900-first-screen.png) |
+| Phone, 390x844 (full page) | ![A](a-390x844-full.png) | ![B](b-390x844-full.png) | ![C](c-390x844-full.png) |
+
+## The coach's questions
+
+1. In each lane, which of my two candidates is better supported? (gold lead and its sample, `n / m`, the edge line)
+2. How often does their jungler come to each lane compared with the league? (pressure)
+3. What do they usually play, and how sure is that? (usual pick with its share)
+4. Show me the scenes of a candidate in another lane.
+5. Write the decision down (the memo).
+
+Questions 1 to 3 need 21 facts: 6 exact-matchup counts, 6 gold leads, 3 pressures, 3 usual picks, 3 edge lines.
+
+## Measured on the virtual games
+
+| Layout | Screen | Facts on the first screen | Clicks to see all 21 facts | Clicks to open top-lane B scenes | Memo from the top | Page height |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 1440x900 | 11 / 21 | 2 | 2 | 987 px | 1278 px |
+| A | 1280x720 | 8 / 21 | 2 | 2 | 1055 px | 1346 px |
+| A | 390x844 | 8 / 21 | 2 | 2 | 1851 px | 2277 px |
+| B | 1440x900 | 21 / 21 | 0 | 1 | 1446 px | 1737 px |
+| B | 1280x720 | 19 / 21 | 0 | 1 | 1391 px | 1682 px |
+| B | 390x844 | 6 / 21 | 0 | 1 | 3042 px | 3469 px |
+| C | 1440x900 | 21 / 21 | 0 | 1 | 1410 px | 1701 px |
+| C | 1280x720 | 19 / 21 | 0 | 1 | 1388 px | 1679 px |
+| C | 390x844 | 7 / 21 | 0 | 1 | 2834 px | 3261 px |
+
+"On the first screen" means fully inside the viewport with no scrolling and no click. The numbers are in `metrics.md` and `metrics.json`.
+
+## Reading it
+
+- **A** hides two thirds of the candidates behind lane switches: only the selected lane's two candidates are shown, so seeing all six takes two clicks and opening another lane's scenes takes two. It is the shortest page and keeps the memo closest, which is why it stays reachable.
+- **B and C** put all six candidates, all three pressures and all three edge lines on a 1440x900 screen, open another lane's scenes in one click, and tie on the measured numbers. The tie is broken by the rest of the criteria below.
+- Both B and C carry the same honesty safeguards as A: the "few games" tags, the interval on every gold lead, the "above / in line / below league" tag on the pressure, the usual pick with its share, and the footnote that the gold lead is a snapshot at 10:00 and 15:00 that the jungler window does not change.
+
+| Criterion | A | B | C |
+| --- | --- | --- | --- |
+| Three lanes side by side, as the owner approved for the first screen | yes (strip) | no: rows stack | yes (columns) |
+| All six candidates comparable without switching | no | yes | yes |
+| Candidate A and B of one lane next to each other | in the panel | side by side in a row | stacked in a column |
+| Lane facts (usual pick, pressure) and verdict in one place | split between strip and panel | one row | one column |
+| Phone: page length | 2277 px | 3469 px | 3261 px |
+| Semantics | buttons and a panel | a real table with row headers | labelled sections |
+
+## Decision
+
+**C is adopted.** It makes the whole draft decision readable on one screen like B, and it is the only one of the two that keeps the owner's approved "three lanes side by side" first screen, with columns of equal height in a fixed order. B's table reads well across lanes but stacks the lanes, and its phone layout is the longest. What C gives up against A: the old strip's one-line matchup per lane (the pair now sits in each candidate's gold-lead line) and a memo that is about 420 px further down on a desktop.
+
+## Limits of this comparison
+
+It is a heuristic evaluation. No coach used these screens, and "visible on the first screen" is not "understood". The numbers measure how much a coach has to click, scroll and look at, on invented games. A short session with real coaches on the adopted layout would be the real test.

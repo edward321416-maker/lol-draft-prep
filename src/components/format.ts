@@ -38,7 +38,14 @@ export function gameOptionLabel(t: Messages, row: JudgedMatch, lane: Lane): stri
 }
 
 export function sceneTitle(t: Messages, scene: Scene): string {
-  return `${t.timeline.type[scene.event.type]} · ${t.timeline.zone[scene.event.zone]}`;
+  // A visit by the candidate side's jungler is on the timeline too, but it is not what the counts measure.
+  const type =
+    scene.event.type === "gank"
+      ? scene.engages
+        ? t.timeline.gankOpponent
+        : t.timeline.gankCandidate
+      : t.timeline.type[scene.event.type];
+  return `${type} · ${t.timeline.zone[scene.event.zone]}`;
 }
 
 /** Champion names of the players named in a scene, opponent first. */

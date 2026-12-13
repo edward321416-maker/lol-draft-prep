@@ -8,6 +8,10 @@ export const en = {
   pageTitle: "Lane scouting",
   skipToContent: "Skip to the lane comparison",
   loading: "Loading games…",
+  error: {
+    body: "Something went wrong while drawing the screen. Reloading usually fixes it; your saved memos are kept.",
+    reload: "Reload",
+  },
   loadFailed: (message: string) => `Could not load the games: ${message}`,
   noGames: "The data source holds no games.",
 
@@ -157,6 +161,8 @@ export const en = {
   timeline: {
     group: "Scenes before and after the fight",
     empty: "No events are recorded in this lane for this game.",
+    gankOpponent: "Opponent jungler arrives",
+    gankCandidate: "Candidate-side jungler arrives",
     noPositionTag: "No position",
     snapshotTag: "Single snapshot",
     gapBand: (until: string) => `0:00–${until} · no tracked movement`,
@@ -204,6 +210,27 @@ export const en = {
     setsLine: (ours: string, theirs: string) => `${ours} vs ${theirs}`,
     savedAt: (date: string) => `Saved ${date}`,
     ariaItem: (opponent: string, lane: string) => `Memo: ${opponent}, ${lane}`,
+  },
+
+  decision: {
+    edgeTitle: "Gold lead edge",
+    clear: (slot: string, ahead: string, behind: string) =>
+      `${slot} is clearly ahead on gold at 10:00 (${ahead} against ${behind}); the intervals do not overlap.`,
+    slight: (slot: string, ahead: string, behind: string) =>
+      `${slot} is ahead on gold at 10:00 (${ahead} against ${behind}), but the intervals overlap: the gap may be noise.`,
+    same: "Both candidates have the same ADC, so the lead cannot tell them apart.",
+    few: "Fewer than five games behind one of the leads: no edge either way.",
+    missing: "No gold lead to compare.",
+    level: "The two gold leads are equal.",
+    showScenes: "Show scenes",
+    showingScenes: "Showing scenes",
+    columns: {
+      lane: "Lane",
+      usual: "Opponent",
+      candidateA: "Candidate A",
+      candidateB: "Candidate B",
+      edge: "Edge",
+    },
   },
 
   footer: {

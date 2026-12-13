@@ -71,7 +71,7 @@ try {
   for (const opponent of opponents) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(base);
-    await page.waitForSelector(".lane");
+    await page.waitForSelector(".lane-column");
 
     const optionValue = await page
       .locator("#opponent-select option", { hasText: opponent })
@@ -97,7 +97,7 @@ try {
       const from = await page.locator("#patch-from-select").inputValue();
       const to = await page.getByLabel("Patches up to").inputValue();
       for (const lane of lanes) {
-        await page.locator(`.lane[data-lane="${lane}"]`).click();
+        await page.locator(`.lane-column[data-lane="${lane}"] .lane-column-head`).click();
         await page.waitForTimeout(150);
         count += 1;
         const file = `${prefix}${String(count).padStart(2, "0")}-${slug(opponent)}-${step.key}-${from}-to-${to}-${lane}.png`;

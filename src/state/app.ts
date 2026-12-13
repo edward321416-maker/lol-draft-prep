@@ -50,8 +50,9 @@ export type Action =
   | { type: "setRange"; moved: "from" | "to"; patch: string }
   | { type: "setWindow"; window: WindowSeconds }
   | { type: "selectLane"; lane: Lane }
-  | { type: "setActive"; slot: 0 | 1 }
-  | { type: "setCandidate"; slot: 0 | 1; champion: string }
+  /** `lane` defaults to the selected lane; naming another lane also selects it. */
+  | { type: "setActive"; slot: 0 | 1; lane?: Lane }
+  | { type: "setCandidate"; slot: 0 | 1; champion: string; lane?: Lane }
   | { type: "setFixedChampion"; champion: string }
   | { type: "setFixedPosition"; position: Position }
   | { type: "selectGame"; gameId: string }
@@ -183,20 +184,25 @@ export function createReducer(games: readonly GameRecord[]) {
       case "selectLane":
         return { ...state, lane: action.lane, evidence: NO_EVIDENCE };
 
-      case "setActive":
+      case "setActive": {
+        const lane = action.lane ?? state.lane;
         return {
           ...state,
-          lanes: { ...state.lanes, [state.lane]: { ...state.lanes[state.lane], active: action.slot } },
+          lane,
+          lanes: { ...state.lanes, [lane]: { ...state.lanes[lane], active: action.slot } },
           evidence: NO_EVIDENCE,
         };
+      }
 
       case "setCandidate": {
-        const current = state.lanes[state.lane];
+        const lane = action.lane ?? state.lane;
+        const current = state.lanes[lane];
         const slots = [...current.slots] as LaneState["slots"];
-        slots[action.slot] = swapCandidate(slots[action.slot], state.lane, current.fixed, action.champion);
+        slots[action.slot] = swapCandidate(slots[action.slot], lane, current.fixed, action.champion);
         return {
           ...state,
-          lanes: { ...state.lanes, [state.lane]: { ...current, slots, active: action.slot, suggested: false } },
+          lane,
+          lanes: { ...state.lanes, [lane]: { ...current, slots, active: action.slot, suggested: false } },
           evidence: NO_EVIDENCE,
         };
       }
@@ -205,6 +211,7 @@ export function createReducer(games: readonly GameRecord[]) {
         const current = state.lanes.bot;
         return {
           ...state,
+          lane: "bot",
           lanes: {
             ...state.lanes,
             bot: { ...setFixedChampion(current, action.champion), active: current.active, suggested: false },
@@ -219,6 +226,7 @@ export function createReducer(games: readonly GameRecord[]) {
         const next = holdPosition(current, current.active, action.position, championPool(games, moving));
         return {
           ...state,
+          lane: "bot",
           lanes: { ...state.lanes, bot: { ...next, active: current.active, suggested: false } },
           evidence: NO_EVIDENCE,
         };

@@ -20,7 +20,8 @@
     "screenshots": "playwright test --project=screenshots",
     "fixtures:export": "node scripts/export-fixtures.ts",
     "local:report": "node scripts/local-report.ts",
-    "local:shots": "node scripts/local-shots.mjs"
+    "local:shots": "node scripts/local-shots.mjs",
+    "design:compare": "playwright test --project=designs"
   },
   "dependencies": {
     "react": "^19.3.1",

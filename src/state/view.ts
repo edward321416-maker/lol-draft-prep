@@ -34,6 +34,8 @@ export interface AppView {
   current: LaneAnalysis;
   /** Both candidates of the selected lane, for the candidate comparison. */
   candidates: [LaneAnalysis, LaneAnalysis];
+  /** Both candidates of every lane, for layouts that show all six at once. */
+  candidatesByLane: Record<Lane, [LaneAnalysis, LaneAnalysis]>;
   evidence: EvidenceView;
 }
 
@@ -65,12 +67,14 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
   }
 
   const current = analyses[state.lane];
-  const currentSlots = state.lanes[state.lane].slots;
-  const candidates = currentSlots.map((slot, index) =>
-    index === state.lanes[state.lane].active
-      ? current
-      : analyzeLane(games, target, state.lane, slot, state.range, state.window),
-  ) as [LaneAnalysis, LaneAnalysis];
+  const candidatesByLane = {} as Record<Lane, [LaneAnalysis, LaneAnalysis]>;
+  for (const lane of LANES) {
+    const laneState = state.lanes[lane];
+    candidatesByLane[lane] = laneState.slots.map((slot, index) =>
+      index === laneState.active ? analyses[lane] : analyzeLane(games, target, lane, slot, state.range, state.window),
+    ) as [LaneAnalysis, LaneAnalysis];
+  }
+  const candidates = candidatesByLane[state.lane];
   const rows = current.rows;
   const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
   const row = chosen ?? rows[0] ?? null;
@@ -92,6 +96,7 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
     ours,
     current,
     candidates,
+    candidatesByLane,
     evidence: {
       rows,
       row,

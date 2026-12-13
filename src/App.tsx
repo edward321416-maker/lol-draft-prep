@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { CandidatePanel } from "./components/CandidatePanel";
+import { DecisionTable } from "./components/DecisionTable";
+import { LaneColumns } from "./components/LaneColumns";
 import { ConditionsBar } from "./components/ConditionsBar";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { EvidencePanel } from "./components/EvidencePanel";
 import { Footer } from "./components/Footer";
 import { LaneBoard } from "./components/LaneBoard";
@@ -20,6 +23,17 @@ type Load =
   | { status: "error"; message: string }
   | { status: "ready"; source: GameSource; games: GameRecord[] };
 
+type Layout = "a" | "b" | "c";
+
+/**
+ * The screen layout. The adopted one is c (three lane columns with both candidates each). The two other candidates of the
+ * design comparison stay reachable for `npm run design:compare`: ?layout=a (lane strip and side panel), ?layout=b (table).
+ */
+function readLayout(): Layout {
+  const value = new URLSearchParams(window.location.search).get("layout");
+  return value === "a" || value === "b" ? value : "c";
+}
+
 function Workspace({ source, games, storage }: { source: GameSource; games: GameRecord[]; storage: MemoStorage }) {
   const { t } = useI18n();
   const reducer = useMemo(() => createReducer(games), [games]);
@@ -32,6 +46,7 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
   }, [games]);
   const [memos, setMemos] = useState<DraftMemo[]>(() => storage.load());
   const evidenceHeading = useRef<HTMLHeadingElement>(null);
+  const layout = readLayout();
 
   return (
     <main className="workspace" id="main">
@@ -39,9 +54,11 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
         <h1>{t.pageTitle}</h1>
         <ConditionsBar view={view} state={state} dispatch={dispatch} />
       </div>
-      <LaneBoard view={view} state={state} dispatch={dispatch} />
-      <div className="work-grid">
-        <CandidatePanel view={view} state={state} pools={pools} dispatch={dispatch} />
+      {layout === "a" && <LaneBoard view={view} state={state} dispatch={dispatch} />}
+      {layout === "b" && <DecisionTable view={view} state={state} pools={pools} dispatch={dispatch} />}
+      {layout === "c" && <LaneColumns view={view} state={state} pools={pools} dispatch={dispatch} />}
+      <div className={layout === "a" ? "work-grid" : "work-grid single"}>
+        {layout === "a" && <CandidatePanel view={view} state={state} pools={pools} dispatch={dispatch} />}
         <EvidencePanel view={view} state={state} dispatch={dispatch} headingRef={evidenceHeading} />
       </div>
       <MemoPanel
@@ -101,7 +118,9 @@ function Shell({ storage }: { storage: MemoStorage }) {
             {t.noGames}
           </p>
         ) : (
-          <Workspace source={load.source} games={load.games} storage={storage} />
+          <ErrorBoundary>
+            <Workspace source={load.source} games={load.games} storage={storage} />
+          </ErrorBoundary>
         ))}
       <Footer source={source} />
     </>

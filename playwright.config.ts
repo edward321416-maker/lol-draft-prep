@@ -30,6 +30,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
+      name: "designs",
+      testMatch: "design-compare.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "screenshots",
       testMatch: "screenshots.spec.ts",
       use: { ...devices["Desktop Chrome"] },
