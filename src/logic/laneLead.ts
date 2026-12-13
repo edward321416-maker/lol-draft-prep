@@ -11,7 +11,8 @@ const T_95 = [
 
 export function tCritical95(degreesOfFreedom: number): number {
   if (degreesOfFreedom < 1) return Number.NaN;
-  if (degreesOfFreedom <= 30) return T_95[degreesOfFreedom - 1]!;
+  // Degrees of freedom are whole numbers (games minus one); a fraction is rounded down, which is the cautious side.
+  if (degreesOfFreedom <= 30) return T_95[Math.floor(degreesOfFreedom) - 1]!;
   // Beyond the table: a series in 1/df that reaches 1.960 for large samples and 2.042 at df = 30.
   const z = 1.959964;
   const d = degreesOfFreedom;

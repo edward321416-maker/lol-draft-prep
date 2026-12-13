@@ -47,7 +47,7 @@ describe("leadEdge", () => {
 
   it("says nothing when two different pairs have exactly the same mean", () => {
     const edge = leadEdge(lead(many(50), ["Ahri", "Taliyah"]), lead(many(50), ["Orianna", "Taliyah"]));
-    expect(edge).toEqual({ leader: null, kind: "none" });
+    expect(edge).toEqual({ leader: null, kind: "none", reason: "level" });
   });
 });
 

@@ -17,5 +17,7 @@ export function wilsonInterval(involved: number, judged: number): ShareInterval 
   const denominator = 1 + (z * z) / judged;
   const centre = (p + (z * z) / (2 * judged)) / denominator;
   const half = (z * Math.sqrt((p * (1 - p)) / judged + (z * z) / (4 * judged * judged))) / denominator;
-  return { low: Math.max(0, centre - half), high: Math.min(1, centre + half) };
+  // Floating-point rounding must not move an exact endpoint (0 or 1) to 1e-16 away from it.
+  const snap = (value: number) => (value < 1e-12 ? 0 : value > 1 - 1e-12 ? 1 : value);
+  return { low: snap(Math.max(0, centre - half)), high: snap(Math.min(1, centre + half)) };
 }

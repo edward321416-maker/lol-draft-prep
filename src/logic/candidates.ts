@@ -159,7 +159,7 @@ export function expectedOpponentSet(
     set: best.set,
     games: best.count,
     total,
-    others: ranked.slice(1, 4).map(([, entry]) => ({ set: entry.set, games: entry.count })),
+    others: ranked.slice(1).map(([, entry]) => ({ set: entry.set, games: entry.count })),
   };
 }
 
@@ -201,7 +201,6 @@ export function suggestCandidates(
   // A champion cannot be on both teams in one game, so the opponent's own pick never fills a slot.
   const taken = new Set(theirs ? Object.values(theirs) : []);
   const fill = (position: Position) => (pool[position] ?? []).filter((name) => !taken.has(name));
-  const ranked = rank(complete, (set) => setKey(lane, set)).map((entry) => entry.item);
 
   if (lane !== "bot") {
     const position = LANE_POSITIONS[lane][0]!;
@@ -213,13 +212,14 @@ export function suggestCandidates(
 
   const adcPool = fill("adc");
   const supportPool = fill("support");
-  const first = ranked[0];
-  const adc = first?.adc ?? adcPool[0] ?? "";
+  // The ADC faced most often (over all pairs it came in), then the supports that came with it most often.
+  const adc = rank(complete, (set) => set.adc ?? "")[0]?.item.adc ?? adcPool[0] ?? "";
   const supports = rank(
     complete.filter((set) => set.adc === adc),
     (set) => set.support ?? "",
   ).map((entry) => entry.item.support!);
-  const filler = supportPool.filter((name) => !supports.includes(name));
+  // The same champion cannot be both ADC and support of one team (some champions are played in both roles).
+  const filler = supportPool.filter((name) => name !== adc && !supports.includes(name));
   const [a = "", b = ""] = [...supports, ...filler];
   return {
     slots: [

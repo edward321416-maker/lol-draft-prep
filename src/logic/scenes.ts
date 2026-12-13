@@ -1,5 +1,6 @@
 import {
   DEFAULT_WINDOW_SECONDS,
+  SIDES,
   type EarlyEvent,
   type GameRecord,
   type Lane,
@@ -13,6 +14,14 @@ export interface Scene {
   event: EarlyEvent;
   /** A combat event where the opponent's jungler took part. */
   engages: boolean;
+}
+
+/** A fight stands for a kill when it is at the same second and names everyone the kill names, on both sides. */
+function represents(fight: EarlyEvent, kill: EarlyEvent): boolean {
+  return (
+    fight.t === kill.t &&
+    SIDES.every((side) => kill.participants[side].every((position) => fight.participants[side].includes(position)))
+  );
 }
 
 /**
@@ -32,10 +41,10 @@ export function buildScenes(
       event,
       engages: isJungleFight(event, lane, opponentSide),
     }))
-    .filter(({ event }) => event.lane === lane && event.t <= windowSeconds);
-  const fightTimes = new Set(inLane.filter(({ event }) => event.type === "fight").map(({ event }) => event.t));
+    .filter(({ event }) => event.lane === lane && event.t >= 0 && event.t <= windowSeconds);
+  const fights = inLane.filter(({ event }) => event.type === "fight").map(({ event }) => event);
   return inLane
-    .filter(({ event }) => !(event.type === "kill" && fightTimes.has(event.t)))
+    .filter(({ event }) => !(event.type === "kill" && fights.some((fight) => represents(fight, event))))
     .sort((a, b) => a.event.t - b.event.t || a.eventIndex - b.eventIndex);
 }
 
@@ -45,7 +54,9 @@ export function sceneForEvent(game: GameRecord, scenes: readonly Scene[], eventI
   if (exact) return exact;
   const event = game.earlyEvents[eventIndex];
   if (!event) return undefined;
-  return scenes.find((scene) => scene.event.t === event.t && scene.event.lane === event.lane);
+  const sameMoment = scenes.filter((scene) => scene.event.t === event.t && scene.event.lane === event.lane);
+  // A kill that was merged into a fight opens that fight, not whatever else happened at the same second.
+  return sameMoment.find((scene) => scene.event.type === "fight" && represents(scene.event, event)) ?? sameMoment[0];
 }
 
 /** The first jungler fight, else the last scene (the end of what is recorded), else nothing. */

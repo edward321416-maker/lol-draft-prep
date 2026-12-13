@@ -46,7 +46,7 @@ export function judgeLane(
     return { state: "insufficient", reason: "lane", fights: [] };
   }
   const fights = game.earlyEvents
-    .filter((event) => event.t <= windowSeconds && isJungleFight(event, lane, opponentSide))
+    .filter((event) => event.t >= 0 && event.t <= windowSeconds && isJungleFight(event, lane, opponentSide))
     .sort((a, b) => a.t - b.t);
   if (fights.length > 0) return { state: "involved", fights };
   const { fromSeconds, toSeconds } = game.earlyCoverage;
@@ -97,6 +97,7 @@ export function sortEvidence(judged: readonly JudgedMatch[]): JudgedMatch[] {
     const aFirst = a.judgement.fights[0]?.t ?? Infinity;
     const bFirst = b.judgement.fights[0]?.t ?? Infinity;
     if (aFirst !== bFirst) return aFirst - bFirst;
-    return a.game.gameId.localeCompare(b.game.gameId);
+    // Plain code-unit order, so two ids that a locale collation calls equal still sort the same way every time.
+    return a.game.gameId < b.game.gameId ? -1 : a.game.gameId > b.game.gameId ? 1 : 0;
   });
 }

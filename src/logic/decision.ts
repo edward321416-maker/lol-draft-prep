@@ -10,7 +10,7 @@ import { MIN_SAMPLE_GAMES } from "./sample.ts";
 export interface LeadEdge {
   leader: 0 | 1 | null;
   kind: "clear" | "slight" | "none";
-  reason?: "same" | "few" | "missing";
+  reason?: "same" | "few" | "missing" | "level";
 }
 
 export function leadEdge(a: LaneLeadResult | null, b: LaneLeadResult | null): LeadEdge {
@@ -24,7 +24,7 @@ export function leadEdge(a: LaneLeadResult | null, b: LaneLeadResult | null): Le
   if (first.n < MIN_SAMPLE_GAMES || second.n < MIN_SAMPLE_GAMES) {
     return { leader: null, kind: "none", reason: "few" };
   }
-  if (first.mean === second.mean) return { leader: null, kind: "none" };
+  if (first.mean === second.mean) return { leader: null, kind: "none", reason: "level" };
   const leader = first.mean > second.mean ? 0 : 1;
   const ahead = leader === 0 ? first : second;
   const behind = leader === 0 ? second : first;
