@@ -2,4 +2,103 @@
 
 A pre-draft lane scouting tool for League of Legends coaches, built for the Cloud9 × JetBrains "Sky's The Limit" Hackathon 2026 (Category 2: Macro Scouting & Draft Management).
 
-GRID match data is not included in this repository. It is licensed for the hackathon only and must be loaded from a local copy of the official starter data.
+A Cloud9 coach picks the opponent and a patch range, compares the top, mid and bot lane matchups side by side, swaps the champions Cloud9 is considering, and opens the games with that exact matchup to see **when and how the opponent's jungler got involved in that lane in the first 8 minutes**. A draft memo keeps the conclusion tied to its evidence: the game, the game time and both champion sets.
+
+> Cloud9 Draft Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+**GRID data is not included in this repository.** It is licensed for the hackathon only. The app ships with virtual games (invented teams and leagues, real champion names) and can read derived records from a local folder you point it at; see [Use a local derived-data folder](#use-a-local-derived-data-folder).
+
+![Lane scouting with the bot lane open on a 3:42 tower dive](docs/screenshots/01-initial-1440x900.png)
+
+## Run it
+
+Needs Node 22 or newer (developed on Node 24 and npm 11).
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+```
+
+`npm run build` makes a static build in `dist/`; `npm run preview` serves it.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server with the local-data endpoint |
+| `npm run build` / `npm run preview` | Type-check and build, then serve the build |
+| `npm run typecheck` | TypeScript only |
+| `npm test` | Unit tests (Vitest) |
+| `npm run e2e:install` | Installs Chromium for Playwright **inside `node_modules`** (once) |
+| `npm run test:e2e` | The end-to-end flow (Playwright); builds the app and serves it on port 4179 |
+| `npm run screenshots` | Re-creates `docs/screenshots/` from the virtual data |
+| `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
+
+## What the screen shows
+
+- **Three lanes side by side.** Top and mid are 1v1, bot is ADC + support 2v2. The strip keeps the same order and height; the selected lane changes, the other two summaries stay.
+- **Two candidates per lane.** Pick the champions Cloud9 is considering. In the bot lane one position is held fixed (ADC or support) and the other changes.
+- **Match scene.** A simple vector map with the positions that were observed, an event timeline, and play / step / pick controls for the scenes. When a moment has no position the timeline still opens and says so.
+- **Draft memo.** Stores the opponent, lane, both champion sets, the evidence game and the game time. Reopening a memo restores them, even after the candidates were changed.
+
+Everything is operable from the keyboard. On narrow screens the lane summary, the candidates and the evidence stack in that order. The UI is English; a Korean locale is available from the button in the header (all strings live in `src/i18n/`).
+
+## How the numbers work
+
+- The unit is a **finished, valid game**. `2 / 3` means the opponent's jungler took part in that lane's early fights in 2 of the 3 matching games whose early game can be judged. When the matched and judgeable counts differ, both are shown (for example `1 / 2` and "2 of 3 matched games judgeable").
+- **Exact matchup:** the same champions in the same positions on both sides (all four positions for the bot lane). Only the selected opponent's own games count.
+- **Jungler involved:** a combat event (kill, fight, dive or gank) in that lane, inside the first 8:00 of game clock, with the opponent's jungler among the participants. Several fights in one game count once.
+- **No fight recorded** and **not enough early data** are different states. A game is *not judgeable* when its early data stops before 8:00 and shows no fight, or when its lane assignment is unclear or a lane swap was seen. Those games stay in the "matched" number but out of the fraction.
+- **League reference.** If the opponent has no game with the exact matchup, the app looks for other teams' games from the same league (same patch range, same exact matchup) and labels them "League reference" with the two real teams and the patch. The opponent's own count stays at 0. If the league has none either, the screen says so.
+
+## Use a local derived-data folder
+
+The app reads **derived** game records (see the schema below), never raw provider files. Keep the folder outside this repository. Set `DRAFT_PREP_DATA_DIR` before starting the dev or preview server:
+
+```powershell
+# PowerShell
+$env:DRAFT_PREP_DATA_DIR = "D:\Users\you\Desktop\cloud9\lol-derived"
+npm run dev
+```
+
+```sh
+# bash
+DRAFT_PREP_DATA_DIR=/path/to/lol-derived npm run dev
+```
+
+You can also put the line in an untracked `.env` file (see `.env.example`). When the variable is unset, the app uses the virtual fixtures.
+
+- The folder holds `.json` files (subfolders are read too). A file is either one game record or an array of records.
+- Records are validated against [`schema/game-record.schema.json`](schema/game-record.schema.json) when the server reads them. Invalid records and repeated game ids are skipped; the header shows how many, and the server console says why.
+- The folder is read on every request, so a re-exported file shows up after a page reload.
+- The server exposes `GET /api/source` and `GET /api/games`; a static build without that server falls back to the fixtures.
+- To see what a folder looks like, run `npm run fixtures:export -- <folder>` and point the variable at it.
+
+Derived data must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, `/data/`, `/derived/`, `/local-data/` and `.env` files out of the repository.
+
+### The game record
+
+Defined twice, kept in step by tests: TypeScript types in [`src/model/game-record.ts`](src/model/game-record.ts) and a JSON Schema (draft 2020-12) in [`schema/game-record.schema.json`](schema/game-record.schema.json) that a Python pipeline can validate against. [`schema/examples/virtual-game.example.json`](schema/examples/virtual-game.example.json) is a small invented record.
+
+One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window, and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
+
+## Project layout
+
+```
+src/model/      game record types
+src/logic/      pure, unit-tested functions: matching, league reference, judging, counts, candidates, scenes
+src/data/       data sources (fixtures and local), schema validation, the virtual games
+src/state/      reducer and derived view
+src/memo/       memo model and browser storage
+src/components/ React components
+src/i18n/       all UI strings (en, ko)
+server/         local-data endpoint for the dev and preview servers
+schema/         JSON Schema and an example record
+e2e/            Playwright flow and the screenshot script
+```
+
+## Screenshots
+
+Virtual data only. Desktop (1440×900) and mobile (390×844) captures are in [`docs/screenshots/`](docs/screenshots/): the initial view, the League reference state, a timeline scene, a saved memo, and a scene without positions.
+
+## License
+
+[MIT](LICENSE). Champion names are used to describe the game and belong to Riot Games; the app uses no Riot image assets.
