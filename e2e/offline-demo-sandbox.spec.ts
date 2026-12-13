@@ -106,14 +106,6 @@ test("a memo is saved in memory and reopened inside an iframe with sandbox=allow
   await expect(memo).toContainText("리그 참고");
   await expect(memo).toContainText("Delta Drift vs Lantern Club · 패치 26.19 · 1세트 · 장면 4:18");
   await expect(notice).toContainText("새로고침"); // still there after reopening, not replaced by the reopen message
-  // The save message names the memory: it is not stored anywhere.
-  await app.locator("#memo-text").fill("키보드로 저장한 두 번째 메모");
-  await app.locator(".memo button").focus();
-  await page.keyboard.press("Enter");
-  await expect(app.locator(".memo-item")).toHaveCount(2);
-  await expect(app.locator(".memo .saved")).toContainText("이 화면의 메모리에만 저장했어요");
-  await expect(app.locator(".memo .saved")).toContainText("새로고침");
-
   if (shotsDir) {
     mkdirSync(shotsDir, { recursive: true });
     for (const size of [
@@ -125,6 +117,15 @@ test("a memo is saved in memory and reopened inside an iframe with sandbox=allow
     }
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+
+
+  // The save message names the memory: it is not stored anywhere.
+  await app.locator("#memo-text").fill("키보드로 저장한 두 번째 메모");
+  await app.locator(".memo button").focus();
+  await page.keyboard.press("Enter");
+  await expect(app.locator(".memo-item")).toHaveCount(2);
+  await expect(app.locator(".memo .saved")).toContainText("이 화면의 메모리에만 저장했어요");
+  await expect(app.locator(".memo .saved")).toContainText("새로고침");
 
   // A reload loses the memos (nothing could be stored), and says so; the language falls back to English for the same reason.
   await page.reload();

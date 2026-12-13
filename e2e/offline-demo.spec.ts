@@ -34,6 +34,7 @@ const olderMemo = {
 test("the offline demo runs from file:// with no network, keeps its own storage, and leaves the app's saved memos alone", async ({
   page,
   context,
+  browser,
 }) => {
   expect(demoFile, "DEMO_FILE names the demo to open").toBeTruthy();
   const url = pathToFileURL(path.resolve(demoFile!)).href;
@@ -153,34 +154,39 @@ test("the offline demo runs from file:// with no network, keeps its own storage,
   ).toEqual([]);
   expect(problems, "nothing logged as an error or warning").toEqual([]);
 
-  // 9. Korean captures of the demo itself, when a folder is given: the three screens at three widths. They are taken last, from
-  // a cleared demo storage (the test browser's own), with a Korean memo typed the way the repository's captures do.
+  // 9. Korean captures of the demo itself, when a folder is given: the three screens at three widths. Each width is its own
+  // browser context, so its storage is empty and the memo typed for the capture is the only one in it (an earlier version
+  // took the widths one after another in one storage, and the last capture showed the memos of the first two as well).
   if (shotsDir) {
     mkdirSync(shotsDir, { recursive: true });
-    await page.evaluate((key) => window.localStorage.removeItem(key), demoKey);
     for (const size of [
       { width: 1440, height: 900 },
       { width: 820, height: 1000 },
       { width: 390, height: 844 },
     ]) {
-      await page.setViewportSize(size);
-      await page.reload();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("상대 정글러는 어느 라인에 자주 왔나?");
+      const shotContext = await browser.newContext({ viewport: size, timezoneId: "UTC" });
+      await shotContext.addInitScript(([key]) => window.localStorage.setItem(key!, "ko"), [demoLocaleKey]);
+      const shotPage = await shotContext.newPage();
+      await shotPage.goto(url);
+      await expect(shotPage.getByRole("heading", { level: 1 })).toHaveText("상대 정글러는 어느 라인에 자주 왔나?");
+      expect(await shotPage.evaluate((key) => window.localStorage.getItem(key), demoKey), "a clean storage").toBeNull();
       const shot = (name: string) =>
-        page.screenshot({ path: path.join(shotsDir, `demo-ko-${name}-${size.width}x${size.height}.png`), fullPage: true });
+        shotPage.screenshot({ path: path.join(shotsDir, `demo-ko-${name}-${size.width}x${size.height}.png`), fullPage: true });
       await shot("1-lane-compare");
-      await prepareBoard(page);
+      await prepareBoard(shotPage);
       await shot("2-ban-pick-board");
-      await page.getByTestId("open-scene").click();
-      await page.getByTestId("scene-screen").waitFor();
-      await page.locator('.event[data-time="258"]').click();
-      const jungler = (await page.locator(".verdict").innerText()).match(/\(([^)]+)\)/)![1];
-      await page.locator("#memo-text").fill(
+      await shotPage.getByTestId("open-scene").click();
+      await shotPage.getByTestId("scene-screen").waitFor();
+      await shotPage.locator('.event[data-time="258"]').click();
+      const jungler = (await shotPage.locator(".verdict").innerText()).match(/\(([^)]+)\)/)![1];
+      await shotPage.locator("#memo-text").fill(
         `룰루는 상대 자료가 없어요. 참고 경기에서는 ${jungler}가 3:42에 합류하고 4:18에 다시 합류해요. 3:30 전에 강가 와드를 두고, 이것을 상대 팀의 습관으로 읽지는 않아요.`,
       );
-      await page.locator(".memo button").click();
-      await page.locator(".memo-item").first().waitFor();
+      await shotPage.locator(".memo button").click();
+      await expect(shotPage.locator(".memo-item"), "exactly the one memo saved for this capture").toHaveCount(1);
+      expect(JSON.parse((await shotPage.evaluate((key) => window.localStorage.getItem(key), demoKey))!)).toHaveLength(1);
       await shot("3-match-scene");
+      await shotContext.close();
     }
   }
 });

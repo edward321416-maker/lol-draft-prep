@@ -26,7 +26,7 @@ export default defineConfig({
   projects: [
     {
       name: "e2e",
-      testMatch: ["flow.spec.ts", "flow-ko.spec.ts", "screen.spec.ts"],
+      testMatch: ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
