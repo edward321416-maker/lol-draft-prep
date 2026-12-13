@@ -188,5 +188,7 @@ test("when the frame may use its own storage (allow-same-origin) the same memo i
   await expect(app.locator(".map-clock")).toHaveText("4:18");
 
   expect(seen.filter((address) => new URL(address).origin !== origin), "every request went to the test server").toEqual([]);
-  expect(problems, "nothing logged as an error or warning").toEqual([]);
+  // The one thing logged is Chrome's own remark about this test page's <iframe sandbox="allow-scripts allow-same-origin">.
+  const fromTheApp = problems.filter((line) => !/can escape its sandboxing/.test(line));
+  expect(fromTheApp, "nothing else logged as an error or warning").toEqual([]);
 });
