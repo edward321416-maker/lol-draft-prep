@@ -6,8 +6,23 @@ import {
   setFixedChampion,
   suggestCandidates,
   swapCandidate,
+  usualChampion,
   type LaneCandidates,
 } from "../logic/candidates.ts";
+import {
+  addBan,
+  clearPick,
+  confirmPick,
+  createDraft,
+  laneOfPosition,
+  removeBan,
+  slotForLane,
+  undo,
+  type ChooserFilter,
+  type DraftState,
+  type PickMap,
+  type TeamKey,
+} from "../logic/draft.ts";
 import { sameSet } from "../logic/matching.ts";
 import { defaultPatchRange, listPatches, normalizeRange, type PatchRange } from "../logic/patch.ts";
 import { defaultOpponent, listTeams } from "../logic/teams.ts";
@@ -35,7 +50,16 @@ export interface EvidenceSelection {
   eventIndex: number | null;
 }
 
+/** The three screens: the lane comparison (where the app opens), the ban-pick board, and the match scene. */
+export type Screen = "lanes" | "board" | "scene";
+
 export interface AppState {
+  /** The screen on show. Everything below is kept while the coach moves between screens. */
+  screen: Screen;
+  /** Where "back" leads from the match scene: the screen it was opened from. */
+  sceneFrom: Exclude<Screen, "scene">;
+  /** The mock draft of one set: confirmed picks, bans, the slot under review and the chooser's filter. */
+  draft: DraftState;
   opponentId: string;
   range: PatchRange;
   /** The window of game clock in which the opponent jungler's visits and fights are counted (10 or 8 minutes). */
@@ -46,6 +70,19 @@ export interface AppState {
 }
 
 export type Action =
+  | { type: "goto"; screen: Screen }
+  /** From a lane column: open the board on that lane's slot, keeping the lane and its two candidates. */
+  | { type: "openBoard"; lane: Lane }
+  /** Open the match scene of the selected lane (or of the named lane, which then becomes the selected one). */
+  | { type: "openScene"; lane?: Lane }
+  | { type: "selectSlot"; position: Position }
+  | { type: "chooser"; filter: Partial<ChooserFilter> }
+  | { type: "setJunglePreview"; champion: string | null }
+  | { type: "confirmPick" }
+  | { type: "clearPick"; position: Position }
+  | { type: "addBan"; team: TeamKey; champion: string }
+  | { type: "removeBan"; team: TeamKey; champion: string }
+  | { type: "undoDraft" }
   | { type: "setOpponent"; opponentId: string }
   | { type: "setRange"; moved: "from" | "to"; patch: string }
   | { type: "setWindow"; window: WindowSeconds }
@@ -125,14 +162,41 @@ export function createInitialState(games: readonly GameRecord[]): AppState {
   const opponent = defaultOpponent(listTeams(games), games);
   const range = defaultPatchRange(listPatches(games));
   const opponentId = opponent?.id ?? "";
+  const lanes = suggestAll(games, opponentId, range);
   return {
+    screen: "lanes",
+    sceneFrom: "lanes",
+    draft: createDraft(slotForLane("bot", lanes.bot.fixed)),
     opponentId,
     range,
     window: DEFAULT_WINDOW_SECONDS,
     lane: "bot",
-    lanes: suggestAll(games, opponentId, range),
+    lanes,
     evidence: NO_EVIDENCE,
   };
+}
+
+/**
+ * The opponent's picks as the lane comparison sees them: its usual pick in each lane and its usual jungler.
+ * The board shows these as the opponent's side, so the two screens always agree on who the candidates play against.
+ */
+export function theirPicks(games: readonly GameRecord[], opponentId: string, range: PatchRange): PickMap {
+  const picks: PickMap = {};
+  for (const lane of LANES) {
+    const set = expectedOpponentSet(games, opponentId, lane, range)?.set;
+    if (set) for (const position of LANE_POSITIONS[lane]) if (set[position]) picks[position] = set[position];
+  }
+  const jungle = usualChampion(games, opponentId, "jungle", range);
+  if (jungle) picks.jungle = jungle;
+  return picks;
+}
+
+/** The champion previewed in a slot: the lane's active candidate, or the jungle preview. Not yet a pick. */
+export function previewOf(state: AppState, position: Position): string | undefined {
+  const lane = laneOfPosition(position);
+  if (!lane) return state.draft.junglePreview ?? undefined;
+  const laneState = state.lanes[lane];
+  return laneState.slots[laneState.active][position];
 }
 
 /**
@@ -161,15 +225,100 @@ function applyCandidateSet(
   return { slots, active, suggested: false, ...(held ? { fixed: held } : {}) };
 }
 
+/**
+ * The board reviews the bot lane in one position at a time, so the other position is the one the lane holds fixed. When
+ * the other position is already confirmed on the board, its champion is the held one. Top, mid and the jungle need nothing.
+ */
+function alignHold(games: readonly GameRecord[], state: AppState): AppState {
+  const slot = state.draft.slot;
+  if (slot !== "adc" && slot !== "support") return state;
+  const partner: Position = slot === "adc" ? "support" : "adc";
+  let bot = state.lanes.bot;
+  if (bot.fixed !== partner) {
+    const next = holdPosition(bot, bot.active, partner, championPool(games, slot));
+    bot = { ...next, active: bot.active, suggested: false };
+  }
+  const confirmed = state.draft.picks[partner];
+  if (confirmed && bot.slots[bot.active][partner] !== confirmed) {
+    bot = { ...setFixedChampion(bot, confirmed), active: bot.active, suggested: false };
+  }
+  return bot === state.lanes.bot ? state : { ...state, lanes: { ...state.lanes, bot } };
+}
+
+/** Moves the slot under review (and, for a lane slot, the selected lane); a lane change closes the opened scene. */
+function withSlot(games: readonly GameRecord[], state: AppState, position: Position): AppState {
+  const lane = laneOfPosition(position) ?? state.lane;
+  const moved: AppState = {
+    ...state,
+    lane,
+    evidence: lane === state.lane ? state.evidence : NO_EVIDENCE,
+    draft: { ...state.draft, slot: position, filter: { ...state.draft.filter, mode: "pick" } },
+  };
+  return alignHold(games, moved);
+}
+
 export function createReducer(games: readonly GameRecord[]) {
   return function reduce(state: AppState, action: Action): AppState {
     switch (action.type) {
+      case "goto": {
+        if (action.screen === state.screen) return state;
+        const sceneFrom = action.screen === "scene" && state.screen !== "scene" ? state.screen : state.sceneFrom;
+        const next: AppState = { ...state, screen: action.screen, sceneFrom };
+        return action.screen === "board" ? alignHold(games, next) : next;
+      }
+
+      case "openBoard": {
+        const slot = slotForLane(action.lane, state.lanes[action.lane].fixed);
+        return { ...withSlot(games, state, slot), screen: "board" };
+      }
+
+      case "openScene": {
+        const lane = action.lane ?? state.lane;
+        const slot = action.lane ? slotForLane(lane, state.lanes[lane].fixed) : state.draft.slot;
+        const next = action.lane ? withSlot(games, state, slot) : state;
+        const sceneFrom = state.screen !== "scene" ? state.screen : state.sceneFrom;
+        return { ...next, screen: "scene", sceneFrom };
+      }
+
+      case "selectSlot":
+        return withSlot(games, state, action.position);
+
+      case "chooser":
+        return { ...state, draft: { ...state.draft, filter: { ...state.draft.filter, ...action.filter } } };
+
+      case "setJunglePreview":
+        return { ...state, draft: { ...state.draft, junglePreview: action.champion } };
+
+      case "confirmPick": {
+        const champion = previewOf(state, state.draft.slot);
+        if (!champion) return state;
+        const draft = confirmPick(state.draft, state.draft.slot, champion, theirPicks(games, state.opponentId, state.range));
+        return draft === state.draft ? state : { ...state, draft };
+      }
+
+      case "clearPick":
+        return { ...state, draft: clearPick(state.draft, action.position) };
+
+      case "addBan":
+        return {
+          ...state,
+          draft: addBan(state.draft, action.team, action.champion, theirPicks(games, state.opponentId, state.range)),
+        };
+
+      case "removeBan":
+        return { ...state, draft: removeBan(state.draft, action.team, action.champion) };
+
+      case "undoDraft":
+        return { ...state, draft: undo(state.draft) };
+
       case "setOpponent":
         return {
           ...state,
           opponentId: action.opponentId,
           lanes: suggestAll(games, action.opponentId, state.range),
           evidence: NO_EVIDENCE,
+          // A draft is prepared against one opponent: another opponent starts a fresh one, on the same slot.
+          draft: createDraft(state.draft.slot),
         };
 
       case "setRange": {
@@ -182,7 +331,12 @@ export function createReducer(games: readonly GameRecord[]) {
         return { ...state, window: action.window, evidence: NO_EVIDENCE };
 
       case "selectLane":
-        return { ...state, lane: action.lane, evidence: NO_EVIDENCE };
+        return {
+          ...state,
+          lane: action.lane,
+          evidence: NO_EVIDENCE,
+          draft: { ...state.draft, slot: slotForLane(action.lane, state.lanes[action.lane].fixed) },
+        };
 
       case "setActive": {
         const lane = action.lane ?? state.lane;
@@ -229,6 +383,7 @@ export function createReducer(games: readonly GameRecord[]) {
           lane: "bot",
           lanes: { ...state.lanes, bot: { ...next, active: current.active, suggested: false } },
           evidence: NO_EVIDENCE,
+          draft: { ...state.draft, slot: slotForLane("bot", action.position) },
         };
       }
 
@@ -248,16 +403,19 @@ export function createReducer(games: readonly GameRecord[]) {
           memo.opponent.id === state.opponentId
             ? resuggest(games, state.lanes, memo.opponent.id, memo.range)
             : suggestAll(games, memo.opponent.id, memo.range);
+        const restoredLane = applyCandidateSet(lanes[memo.lane], memo.lane, memo.ours, memo.fixed);
         return {
+          // A memo belongs to its evidence game, so it reopens on the match scene; "back" leads where it was opened from.
+          screen: "scene",
+          sceneFrom: state.screen === "scene" ? state.sceneFrom : state.screen,
+          // The picks and bans on the board are not part of a memo and stay as they are; only the slot follows its lane.
+          draft: { ...state.draft, slot: slotForLane(memo.lane, restoredLane.fixed) },
           opponentId: memo.opponent.id,
           range: memo.range,
           // Memos from before the window choice were all made on the first 8 minutes.
           window: memo.window ?? 480,
           lane: memo.lane,
-          lanes: {
-            ...lanes,
-            [memo.lane]: applyCandidateSet(lanes[memo.lane], memo.lane, memo.ours, memo.fixed),
-          },
+          lanes: { ...lanes, [memo.lane]: restoredLane },
           evidence: { gameId: memo.evidence?.gameId ?? null, eventIndex },
         };
       }

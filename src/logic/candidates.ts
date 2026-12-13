@@ -111,6 +111,25 @@ function opponentGames(games: readonly GameRecord[], opponentId: string, range: 
   return found;
 }
 
+/**
+ * The champion the opponent played most often at one position in the range (ties: alphabetical), or null when it has no
+ * finished game there. Used for the jungle, which the lane comparison has no usual pick for.
+ */
+export function usualChampion(
+  games: readonly GameRecord[],
+  opponentId: string,
+  position: Position,
+  range: PatchRange,
+): string | null {
+  const counts = new Map<string, number>();
+  for (const { game, side } of opponentGames(games, opponentId, range)) {
+    const name = game.teams[side].champions[position];
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort(([nameA, a], [nameB, b]) => b - a || nameA.localeCompare(nameB))[0];
+  return best ? best[0] : null;
+}
+
 function pickLaneSet(lane: Lane, champions: GameRecord["teams"]["blue"]["champions"]): LaneSet {
   const set: LaneSet = {};
   for (const position of LANE_POSITIONS[lane]) set[position] = champions[position];
