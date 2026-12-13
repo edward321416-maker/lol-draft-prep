@@ -37,7 +37,7 @@ export default defineConfig({
     {
       // The offline demo, opened as a file; run it with `npm run demo:verify` (it builds and checks the file first).
       name: "demo",
-      testMatch: "offline-demo.spec.ts",
+      testMatch: /offline-demo.*\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {

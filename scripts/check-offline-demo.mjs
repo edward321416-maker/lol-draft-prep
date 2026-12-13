@@ -76,6 +76,10 @@ check("no secret or password text outside React's input handling", sensitive.len
 check("holds the virtual games", /virtual/.test(html) && /Harbor Hawks/.test(html));
 check("uses the demo's own memo key", html.includes("cloud9-draft-prep.demo.memos.v1"));
 check("does not write under the app's usual memo key", !html.includes("cloud9-draft-prep.memos.v1"));
+check(
+  "carries the warning that blocked browser storage loses memos on reload, in English and Korean",
+  html.includes("disappear when you reload or close the page") && html.includes("새로고침하거나 창을 닫으면"),
+);
 check("carries the Riot Games notice", /isn't endorsed by Riot Games/.test(html));
 
 const bytes = statSync(path.resolve(file)).size;

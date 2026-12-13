@@ -195,7 +195,10 @@ export const ko: Messages = {
     attached: (evidence) => `함께 저장: ${evidence}`,
     attachedNone: "열려 있는 근거 경기가 없어서 메모만 저장돼요.",
     saved: "위에 표시된 경기와 시각을 묶어 저장했어요.",
-    savedSessionOnly: "브라우저 저장소를 쓸 수 없어서 이 화면을 열어 둔 동안만 저장돼요.",
+    savedSessionOnly:
+      "이 화면의 메모리에만 저장했어요. 이 환경은 브라우저 저장소가 막혀 있어서, 새로고침하거나 창을 닫으면 메모가 사라져요.",
+    memoryOnlyNote:
+      "브라우저 저장소가 막혀 있어요. 메모는 이 화면의 메모리에만 남고, 새로고침하거나 창을 닫으면 사라져요.",
     emptyText: "저장하기 전에 메모를 적어 주세요.",
     listTitle: "저장한 메모",
     listEmpty: "저장한 메모가 아직 없어요.",

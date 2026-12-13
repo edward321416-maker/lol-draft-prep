@@ -206,7 +206,10 @@ export const en = {
     attached: (evidence: string) => `Saved with: ${evidence}`,
     attachedNone: "No evidence game is open; the memo is saved without one.",
     saved: "Memo saved with the game and time shown above.",
-    savedSessionOnly: "Saved for this session only: browser storage is not available.",
+    savedSessionOnly:
+      "Saved on this screen only. Browser storage is blocked here, so the memo will disappear when you reload or close the page.",
+    memoryOnlyNote:
+      "Browser storage is blocked here. Memos are kept only in this screen's memory and disappear when you reload or close the page.",
     emptyText: "Write a note before saving.",
     listTitle: "Saved memos",
     listEmpty: "No saved memos yet.",

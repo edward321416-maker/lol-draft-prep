@@ -56,7 +56,7 @@ for (const locale of ["en", "ko"] as const) {
       const verdict = (await page.locator(".verdict").innerText()).match(/\(([^)]+)\)/);
       expect(verdict, "the verdict names the opponent jungler").not.toBeNull();
       await page.locator("#memo-text").fill(memoText[locale](verdict![1]!));
-      await page.locator('.memo button[type="submit"]').click();
+      await page.locator(".memo button").click();
       await page.locator(".memo-item").first().waitFor();
       await shot("04-saved-memo");
 

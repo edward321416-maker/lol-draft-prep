@@ -191,6 +191,7 @@ h2 { margin: 0; font-size: 18px; line-height: 1.3; letter-spacing: -.03em; }
 .memo .attached { grid-column: 2 / -1; margin: 0; color: var(--muted); font-size: 13px; }
 .memo .saved { grid-column: 2 / -1; min-height: 0; color: #274a7c; font-size: 13px; font-weight: 600; }
 .memo .saved:empty { display: none; }
+.memo-note { margin: 10px 0 0; }
 .memo-list-title { margin: 14px 0 6px; font-size: 14px; }
 .memo-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .memo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type FormEvent } from "react";
+import { useState, type Dispatch } from "react";
 import type { SourceKind } from "../data/source";
 import { useI18n } from "../i18n";
 import { formatClock } from "../logic/scenes";
@@ -37,6 +37,10 @@ export function MemoPanel({
   const { t, locale } = useI18n();
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
+  // Browser storage that is blocked from the start, or that refuses a write: memos then live in this screen's memory only.
+  const [storageOpen] = useState(() => storage.available());
+  const [writeFailed, setWriteFailed] = useState(false);
+  const memoryOnly = !storageOpen || writeFailed;
   const lane = state.lane;
   const { row, scene } = view.evidence;
   const visible = memos.filter((memo) => memo.sourceKind === sourceKind);
@@ -48,8 +52,9 @@ export function MemoPanel({
         ? `${teamsLabel(row.game, t.versus)} · ${row.game.patch}`
         : null;
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  // A plain button, not a form submission: a frame with `sandbox` and no `allow-forms` refuses to submit any form,
+  // and saving a memo here sends nothing anywhere.
+  function save() {
     if (!text.trim()) {
       setMessage(t.memo.emptyText);
       return;
@@ -72,6 +77,7 @@ export function MemoPanel({
     });
     const next = [memo, ...memos];
     const stored = storage.save(next);
+    if (!stored) setWriteFailed(true);
     onMemos(next);
     setText("");
     setMessage(stored ? t.memo.saved : t.memo.savedSessionOnly);
@@ -96,7 +102,7 @@ export function MemoPanel({
 
   return (
     <div className="panel memo-panel">
-      <form className="memo" id="memo" onSubmit={submit}>
+      <div className="memo" id="memo">
         <label htmlFor="memo-text" id="memo-label">
           {t.memo.label(t.lane[lane])}
         </label>
@@ -108,14 +114,22 @@ export function MemoPanel({
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit">{t.memo.save}</button>
+        <button type="button" onClick={save}>
+          {t.memo.save}
+        </button>
         <p className="attached" data-testid="memo-attached">
           {attached ? t.memo.attached(attached) : t.memo.attachedNone}
         </p>
         <output className="saved" aria-live="polite">
           {message}
         </output>
-      </form>
+      </div>
+
+      {memoryOnly && (
+        <p className="notice memo-note" role="status" data-testid="memory-only-note">
+          {t.memo.memoryOnlyNote}
+        </p>
+      )}
 
       <h3 className="memo-list-title">{t.memo.listTitle}</h3>
       {visible.length === 0 ? (

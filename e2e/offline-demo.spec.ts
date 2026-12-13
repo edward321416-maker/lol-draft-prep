@@ -15,6 +15,20 @@ const ordinaryLocaleKey = "cloud9-draft-prep.locale";
 const demoLocaleKey = "cloud9-draft-prep.demo.locale";
 // A value the app itself could have saved earlier; the demo must neither read, change nor delete it.
 const existing = JSON.stringify([{ id: "memo-existing", note: "saved by the app before the demo was opened" }]);
+// A memo in the shape an earlier version saved: it has no `window` field (the choice did not exist yet).
+const olderMemo = {
+  id: "memo-older",
+  savedAt: "2026-12-01T09:00:00.000Z",
+  sourceKind: "fixture",
+  text: "Older memo saved before the window choice existed.",
+  opponent: { id: "harbor-hawks", name: "Harbor Hawks", league: "Harbor League" },
+  range: { from: "26.18", to: "26.20" },
+  lane: "top",
+  ours: { top: "Renekton" },
+  theirs: { top: "Gnar" },
+  fixed: null,
+  evidence: null,
+};
 
 test("the offline demo runs from file:// with no network and leaves the app's saved memos alone", async ({ page, context }) => {
   expect(demoFile, "DEMO_FILE names the demo to open").toBeTruthy();
@@ -55,6 +69,8 @@ test("the offline demo runs from file:// with no network and leaves the app's sa
   await expect(page.getByText("Virtual data")).toBeVisible();
   await expect(page.getByTestId("demo-note")).toContainText("Offline demo");
   await expect(page.locator(".lane-column")).toHaveCount(3);
+  // Browser storage works from a file, so there is nothing to warn about.
+  await expect(page.getByTestId("memory-only-note")).toHaveCount(0);
   expect(await page.locator('script[src], link[href]:not([href^="data:"]), img[src]:not([src^="data:"]), iframe').count()).toBe(0);
 
   const columns = page.locator(".lane-column");
@@ -112,10 +128,12 @@ test("the offline demo runs from file:// with no network and leaves the app's sa
   // 6. A memo is saved under the demo's own key, and reopened after everything else changed.
   await page.locator('.event[data-time="258"]').click();
   await page.locator("#memo-text").fill("Offline demo memo: Lulu peels the 3:42 dive.");
-  await page.locator('.memo button[type="submit"]').click();
+  await page.locator(".memo button").click();
   const memo = page.locator(".memo-item").first();
   await expect(memo).toContainText("League reference");
   await expect(memo).toContainText("Delta Drift vs Lantern Club · Patch 26.19 · Game 1 · scene 4:18");
+  await expect(page.locator(".memo .saved")).toHaveText("Memo saved with the game and time shown above.");
+  await expect(page.getByTestId("memory-only-note")).toHaveCount(0);
   const demoStored = await page.evaluate((key) => window.localStorage.getItem(key), demoKey);
   expect(demoStored).toContain("Offline demo memo");
 
@@ -136,6 +154,22 @@ test("the offline demo runs from file:// with no network and leaves the app's sa
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("라인 스카우팅");
   await expect(page.getByTestId("demo-note")).toContainText("오프라인 데모");
   await expect(page.locator(".memo-item").first()).toContainText("장면 4:18");
+  await expect(page.getByTestId("memory-only-note")).toHaveCount(0);
+
+  // 7b. A memo saved by an earlier version (no `window` field) sits in storage next to the new one: both are listed,
+  // and the old one reopens on the 8-minute window it was made on, in its own lane, without being rewritten.
+  await page.evaluate(
+    ([key, older]) => {
+      const list = JSON.parse(window.localStorage.getItem(key!)!);
+      window.localStorage.setItem(key!, JSON.stringify([...list, JSON.parse(older!)]));
+    },
+    [demoKey, JSON.stringify(olderMemo)],
+  );
+  await page.reload();
+  await expect(page.locator(".memo-item")).toHaveCount(2);
+  await page.locator(".memo-item").filter({ hasText: olderMemo.text }).getByRole("button", { name: "다시 열기" }).click();
+  await expect(page.getByRole("button", { name: "초반 8분", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".lane-column.selected")).toHaveAttribute("data-lane", "top");
 
   // 8. Korean captures of the demo itself, when a folder is given.
   if (shotsDir) {
@@ -166,6 +200,9 @@ test("the offline demo runs from file:// with no network and leaves the app's sa
   expect(storage[ordinaryKey], "the saved memos of the app are exactly as they were").toBe(existing);
   expect(storage[ordinaryLocaleKey], "the app's language choice is as it was, although the demo was switched to Korean").toBe("en");
   expect(storage[demoLocaleKey]).toBe("ko");
+  const kept = JSON.parse(storage[demoKey]!) as { id: string }[];
+  expect(kept.map((entry) => entry.id)).toHaveLength(2);
+  expect(kept.find((entry) => entry.id === olderMemo.id), "the older memo is stored exactly as it was").toEqual(olderMemo);
   expect(blocked, "no request left the file").toEqual([]);
   expect(
     seen.filter((address) => !address.startsWith("file:") && !address.startsWith("data:")),
