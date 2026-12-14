@@ -52,17 +52,28 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
 
   const windowName = t.conditions.windowName(state.window);
   const confirmed = Object.keys(state.draft.picks).length;
+  const practicing = state.screen === "board" && state.boardMode === "pro";
+  const setup = state.pro.draft.setup;
   const title =
     state.screen === "lanes"
       ? t.screens.lanes.title
       : state.screen === "board"
-        ? t.board.title(t.position[state.draft.slot])
-        : t.scene.title(t.lane[state.lane]);
+        ? practicing
+          ? t.pro.title
+          : t.board.title(t.position[state.draft.slot])
+        : t.scene.title(t.lane[view.sceneLane]);
   const meta =
     state.screen === "lanes"
       ? t.screens.lanes.meta(view.opponent?.name ?? "", state.range.from, state.range.to, windowName)
       : state.screen === "board"
-        ? t.board.meta(confirmed, state.range.from, state.range.to, windowName)
+        ? practicing
+          ? t.pro.meta(
+              state.pro.draft.actions.length,
+              ownTeam,
+              setup.oursSide === "blue" ? t.pro.setup.blue : t.pro.setup.red,
+              setup.oursOrder === "first" ? t.pro.setup.first : t.pro.setup.second,
+            )
+          : t.board.meta(confirmed, state.range.from, state.range.to, windowName)
         : t.scene.meta(windowName);
 
   return (

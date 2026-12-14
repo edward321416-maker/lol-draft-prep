@@ -4,11 +4,14 @@ import type { Messages } from "../i18n/en";
 import type { JudgedMatch } from "../logic/judge";
 import { LANE_POSITIONS, otherSide, type Lane, type LaneSet } from "../model/game-record";
 import { formatClock } from "../logic/scenes";
+import { deltaFromFirst, firstInvolvementIndex, firstInvolvementSeconds, roster, stepObservation, timeAxis } from "../logic/sceneFocus";
 import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
-import { Face, LaneSetFaces } from "./Face";
+import { LaneSetFaces } from "./Face";
 import { gameOptionLabel, sceneParticipants, sceneTitle, teamsLabel } from "./format";
 import { MatchMap } from "./MatchMap";
+import { MomentCard } from "./MomentCard";
+import { SceneRail } from "./SceneRail";
 import { positionsTrackedFrom } from "../logic/positions";
 
 const STEP_MS = 1250;
@@ -40,9 +43,11 @@ function gameSet(row: JudgedMatch, lane: Lane, side: "opponent" | "candidate"): 
 }
 
 /**
- * The evidence game of the open lane and candidate: where it comes from (the opponent's own game, or another team's game
- * from the same league as a reference), the map at the open scene, the key moments, and the playback. The game list says
- * when the jungler first got involved in each game; the map's badge says which scene is open: they are different times.
+ * The evidence game of the open lane and candidate (or of the practice combination): where it comes from (the opponent's own
+ * game, or another team's game from the same league as a reference), the map at the open scene with the rail under it,
+ * what that moment is and how far it is from the jungler's first involvement, and the key moments beside it. The game list
+ * says when the jungler first got involved in each game; the map's badge says which scene is open: they are different times.
+ * Nothing plays until the coach asks, and playback steps one scene at a time (it is not real time).
  */
 export function EvidencePanel({
   view,
@@ -63,11 +68,15 @@ export function EvidencePanel({
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
-  const { rows, row, scenes, scene, missing } = view.evidence;
-  const lane = state.lane;
+  const { rows, row, scenes, scene, missing } = view.sceneEvidence;
+  const lane = view.sceneLane;
   const [playing, setPlaying] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
   const sceneIndex = scene ? scenes.findIndex((s) => s.eventIndex === scene.eventIndex) : -1;
   const gameId = row?.game.gameId;
+  const highlight = hover ?? pinned;
 
   // Playback: step to the next scene every moment until the last one.
   useEffect(() => {
@@ -82,16 +91,20 @@ export function EvidencePanel({
     return () => clearTimeout(timer);
   }, [playing, row, scenes, sceneIndex, dispatch]);
 
-  // Another game, lane or candidate: stop playing.
+  // Another game, lane, window or combination: stop playing, and let go of a player pointed at.
+  const resetKey = `${gameId ?? ""}|${lane}|${state.window}|${view.combo ? "combo" : "free"}`;
   useEffect(() => {
     setPlaying(false);
-  }, [gameId, lane]);
+    setPinned(null);
+    setHover(null);
+  }, [resetKey]);
 
   const pick = (index: number) => {
-    const next = scenes[index];
-    if (!row || !next) return;
+    const target = scenes[index];
+    if (!row || !target) return;
     setPlaying(false);
-    dispatch({ type: "selectScene", gameId: row.game.gameId, eventIndex: next.eventIndex });
+    setPinned(null);
+    dispatch({ type: "selectScene", gameId: row.game.gameId, eventIndex: target.eventIndex });
   };
 
   const togglePlay = () => {
@@ -104,11 +117,17 @@ export function EvidencePanel({
     setPlaying(true);
   };
 
-  const emptyText = view.current.theirs ? t.evidence.emptyNone : t.evidence.emptyNoPick;
+  const emptyText = view.sceneTheirs ? t.evidence.emptyNone : t.evidence.emptyNoPick;
   const trackedFrom = row ? positionsTrackedFrom(row.game) : 0;
   const reference = row?.scope === "league";
-  const firstFight = row?.judgement.state === "involved" ? row.judgement.fights[0] : undefined;
+  const first = firstInvolvementSeconds(row);
+  const firstIndex = firstInvolvementIndex(scenes, first);
   const opponent = view.opponent?.name ?? "";
+  const entries = row && scene ? roster(row.game, scene, row.opponentSide, lane) : [];
+  const canZoom = entries.some((entry) => entry.observed);
+  const axis = timeAxis([...scenes.map((entry) => entry.event.t), ...(first !== null ? [first] : [])], state.window);
+  const previous = scene ? stepObservation(scenes, sceneIndex, -1) : null;
+  const following = scene ? stepObservation(scenes, sceneIndex, 1) : null;
 
   return (
     <section className="panel evidence" aria-labelledby="evidence-title">
@@ -146,81 +165,108 @@ export function EvidencePanel({
         <div className="empty-state">{emptyText}</div>
       ) : (
         <>
+          <div className="scene-meta">
+            <div className="source-row">
+              <span className={`source-tag ${reference ? "reference" : "own"}`} data-testid="source-tag">
+                {reference ? t.scene.sourceReference : t.scene.sourceOwn}
+              </span>
+              <span className="source-count">
+                {reference
+                  ? t.scene.referenceCount(opponent, view.sceneCurrent.counts.matched, rows.length)
+                  : t.scene.ownCount(view.sceneCurrent.counts.judgeable)}
+              </span>
+            </div>
+            <h3 className="game-title">{teamsLabel(row.game, t.versus)}</h3>
+            {reference && (
+              <p className="similar visually-hidden" data-testid="league-reference">
+                {t.evidence.referenceLine(teamsLabel(row.game, t.versus), row.game.patch)}
+              </p>
+            )}
+            <p className="facts">
+              {reference ? `${t.evidence.referenceNote} ` : ""}
+              {t.evidence.gameFacts(row.game.teams.blue.name, row.game.teams.red.name, row.game.gameNumber, row.game.patch, row.game.league)}
+            </p>
+            <div className="combos">
+              <LaneSetFaces lane={lane} set={gameSet(row, lane, "candidate")} tone="ours" size={28} />
+              <span className="vs">{t.versus}</span>
+              <LaneSetFaces lane={lane} set={gameSet(row, lane, "opponent")} tone={reference ? "reference" : "theirs"} size={28} />
+            </div>
+          </div>
+
           <div className="evidence-grid">
             <div className="map-col">
-              <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} trackedFrom={trackedFrom} />
-              {scenes.length > 0 && scene && (
+              <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} lane={lane} trackedFrom={trackedFrom} zoomed={zoomed} highlight={highlight} />
+              {scenes.length > 0 && scene && axis && (
                 <div className="playback">
                   <div className="rail-controls">
-                    <button type="button" className="play" onClick={togglePlay}>
+                    <button type="button" className="play" title={t.focus.byScene} onClick={togglePlay}>
                       {playing ? t.playback.pause : t.playback.play}
                     </button>
-                    <button type="button" aria-label={t.playback.previous} disabled={sceneIndex <= 0} onClick={() => pick(sceneIndex - 1)}>
-                      ‹
+                    <button
+                      type="button"
+                      data-testid="prev-observation"
+                      aria-label={t.focus.nav.previous}
+                      aria-disabled={previous === null}
+                      title={previous === null ? t.focus.nav.noPrevious : t.focus.nav.skip}
+                      onClick={() => {
+                        if (previous !== null) pick(previous);
+                      }}
+                    >
+                      ‹ {t.focus.nav.previousShort}
                     </button>
-                    <button type="button" aria-label={t.playback.next} disabled={sceneIndex >= scenes.length - 1} onClick={() => pick(sceneIndex + 1)}>
-                      ›
+                    <button
+                      type="button"
+                      data-testid="next-observation"
+                      aria-label={t.focus.nav.next}
+                      aria-disabled={following === null}
+                      title={following === null ? t.focus.nav.noNext : t.focus.nav.skip}
+                      onClick={() => {
+                        if (following !== null) pick(following);
+                      }}
+                    >
+                      {t.focus.nav.nextShort} ›
                     </button>
                     <output>{t.playback.position(formatClock(scene.event.t), sceneIndex + 1, scenes.length)}</output>
                   </div>
-                  <div className="rail">
-                    <input
-                      type="range"
-                      min={0}
-                      max={scenes.length - 1}
-                      value={Math.max(sceneIndex, 0)}
-                      aria-label={t.playback.slider}
-                      aria-valuetext={t.playback.valueText(formatClock(scene.event.t), sceneTitle(t, scene))}
-                      onChange={(event) => pick(Number(event.target.value))}
-                    />
-                    <ol className="rail-ticks" aria-hidden="true">
-                      {scenes.map((entry, index) => (
-                        <li
-                          key={entry.eventIndex}
-                          className={`${entry.engages ? "engage" : ""}${index === sceneIndex ? " current" : ""}`.trim()}
-                          style={{ ["--p" as string]: scenes.length > 1 ? index / (scenes.length - 1) : 0 }}
-                        >
-                          {formatClock(entry.event.t)}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
+                  <SceneRail
+                    scenes={scenes}
+                    index={sceneIndex}
+                    axis={axis}
+                    first={first}
+                    trackedFrom={trackedFrom}
+                    windowSeconds={state.window}
+                    valueText={t.playback.valueText(formatClock(scene.event.t), sceneTitle(t, scene))}
+                    titleOf={(entry) => sceneTitle(t, entry)}
+                    onPick={pick}
+                  />
+                  {scenes.length === 1 && <p className="rail-note single">{t.focus.single}</p>}
                 </div>
               )}
             </div>
             <div className={`timeline ${reference ? "reference" : "own"}`} data-scope={row.scope}>
-              <div className="source-row">
-                <span className={`source-tag ${reference ? "reference" : "own"}`} data-testid="source-tag">
-                  {reference ? t.scene.sourceReference : t.scene.sourceOwn}
-                </span>
-                <span className="source-count">
-                  {reference
-                    ? t.scene.referenceCount(opponent, view.current.counts.matched, rows.length)
-                    : t.scene.ownCount(view.current.counts.judgeable)}
-                </span>
-              </div>
-              <h3 className="game-title">{teamsLabel(row.game, t.versus)}</h3>
-              {reference && (
-                <p className="similar visually-hidden" data-testid="league-reference">
-                  {t.evidence.referenceLine(teamsLabel(row.game, t.versus), row.game.patch)}
-                </p>
+              {scene && (
+                <MomentCard
+                  row={row}
+                  scene={scene}
+                  entries={entries}
+                  first={first}
+                  firstIndex={firstIndex}
+                  zoomed={zoomed}
+                  canZoom={canZoom}
+                  highlight={highlight}
+                  onHover={setHover}
+                  onPin={(key) => setPinned((current) => (current === key ? null : key))}
+                  onZoom={() => setZoomed((value) => !value)}
+                  onFirst={() => pick(firstIndex)}
+                />
               )}
-              {reference && <p className="facts">{t.evidence.referenceNote}</p>}
-              <p className="facts">
-                {t.evidence.gameFacts(row.game.teams.blue.name, row.game.teams.red.name, row.game.gameNumber, row.game.patch, row.game.league)}
-              </p>
-              <div className="combos">
-                <LaneSetFaces lane={lane} set={gameSet(row, lane, "candidate")} tone="ours" size={36} />
-                <span className="vs">{t.versus}</span>
-                <LaneSetFaces lane={lane} set={gameSet(row, lane, "opponent")} tone={reference ? "reference" : "theirs"} size={36} />
-              </div>
               <p className="verdict" data-state={row.judgement.state}>
                 {verdictText(t, nameOf, row, lane, state.window)}
               </p>
               <div className="moments-head">
                 <h4>{t.scene.keyEvents(t.lane[lane])}</h4>
                 <span className="first-involvement" data-testid="first-involvement-time">
-                  {t.scene.firstInvolvement} <time>{firstFight ? formatClock(firstFight.t) : "—"}</time>
+                  {t.scene.firstInvolvement} <time>{first !== null ? formatClock(first) : "—"}</time>
                 </span>
               </div>
               {trackedFrom > 0 && (
@@ -235,6 +281,15 @@ export function EvidencePanel({
                   {scenes.map((entry, index) => {
                     const names = sceneParticipants(t, row.game, row.opponentSide, entry, nameOf);
                     const current = scene?.eventIndex === entry.eventIndex;
+                    const delta = deltaFromFirst(entry.event.t, first);
+                    const deltaLabel =
+                      delta.relation === "before"
+                        ? t.focus.deltaBefore(delta.seconds)
+                        : delta.relation === "after"
+                          ? t.focus.deltaAfter(delta.seconds)
+                          : delta.relation === "at"
+                            ? t.focus.deltaAt
+                            : null;
                     return (
                       <button
                         key={entry.eventIndex}
@@ -242,6 +297,7 @@ export function EvidencePanel({
                         className={`event${entry.engages ? " engage" : ""}`}
                         aria-pressed={current}
                         data-time={entry.event.t}
+                        data-relation={delta.relation}
                         onClick={() => pick(index)}
                       >
                         <time>{formatClock(entry.event.t)}</time>
@@ -256,11 +312,19 @@ export function EvidencePanel({
                             )}
                             {current && <span className="tag current">{t.scene.currentScene}</span>}
                           </strong>
-                          {names && <small>{names}</small>}
+                          {(deltaLabel || names) && (
+                            <small>
+                              {deltaLabel && (
+                                <span className="event-delta">
+                                  {delta.relation === "before" ? "◂ " : delta.relation === "after" ? "▸ " : "● "}
+                                  {deltaLabel}
+                                </span>
+                              )}
+                              {deltaLabel && names ? " · " : ""}
+                              {names}
+                            </small>
+                          )}
                         </span>
-                        {entry.engages && (
-                          <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={30} tone="theirs" decorative />
-                        )}
                       </button>
                     );
                   })}
@@ -268,7 +332,6 @@ export function EvidencePanel({
               )}
             </div>
           </div>
-
         </>
       )}
     </section>

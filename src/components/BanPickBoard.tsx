@@ -1,4 +1,4 @@
-import type { Dispatch } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode } from "react";
 import { useChampionName, useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { LaneAnalysis } from "../logic/analysis";
@@ -11,6 +11,7 @@ import { slotRows, type SlotRow } from "../state/board";
 import type { AppView } from "../state/view";
 import { ChampionChooser, exclusionText } from "./ChampionChooser";
 import { Face, LaneSetFaces } from "./Face";
+import { ModeSwitch, ProBoard } from "./ProBoard";
 
 /** What a candidate card says: the opponent's own games first; the League reference only when there are none. */
 function cardNumbers(t: Messages, analysis: LaneAnalysis) {
@@ -31,6 +32,20 @@ function cardNumbers(t: Messages, analysis: LaneAnalysis) {
   };
 }
 
+/** Whether the screen is as narrow as the layout where the centre comes first and the teams sit under it. */
+function useNarrowBoard(): boolean {
+  const query = "(max-width: 1100px)";
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
+
 function TeamPanel({
   side,
   title,
@@ -38,6 +53,7 @@ function TeamPanel({
   bans,
   state,
   dispatch,
+  lead,
 }: {
   side: "ours" | "theirs";
   title: string;
@@ -45,6 +61,8 @@ function TeamPanel({
   bans: string[];
   state: AppState;
   dispatch: Dispatch<Action>;
+  /** Drawn at the top of the panel, before its header. */
+  lead?: ReactNode;
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
@@ -52,6 +70,7 @@ function TeamPanel({
   const teamName = side === "ours" ? t.chooser.teamOursBan : t.chooser.teamTheirsBan;
   return (
     <section className={`panel team ${side}`} aria-label={title} data-side={side}>
+      {lead}
       <header className="team-head">
         <h2>{title}</h2>
         <span className="side-tag">{side === "ours" ? t.board.ours : t.board.theirs}</span>
@@ -186,6 +205,14 @@ export function BanPickBoard({
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
+  const narrow = useNarrowBoard();
+  if (state.boardMode === "pro") {
+    return (
+      <div className="board" data-testid="board" data-mode="pro">
+        <ProBoard view={view} state={state} pools={pools} ownTeam={ownTeam} dispatch={dispatch} />
+      </div>
+    );
+  }
   const { draft } = state;
   const slot = draft.slot;
   const lane = laneOfPosition(slot);
@@ -201,9 +228,18 @@ export function BanPickBoard({
   const theirTeam = view.opponent?.name ?? "";
 
   return (
-    <div className="board" data-testid="board">
+    <div className="board" data-testid="board" data-mode="free">
       <div className="board-grid">
-        <TeamPanel side="ours" title={ownTeam} rows={rows.ours} bans={draft.bans.ours} state={state} dispatch={dispatch} />
+        {narrow && <ModeSwitch mode="free" dispatch={dispatch} />}
+        <TeamPanel
+          side="ours"
+          title={ownTeam}
+          rows={rows.ours}
+          bans={draft.bans.ours}
+          state={state}
+          dispatch={dispatch}
+          lead={narrow ? undefined : <ModeSwitch mode="free" dispatch={dispatch} />}
+        />
 
         <section className="panel board-center" aria-label={lane ? t.board.centerTitle(t.lane[lane]) : t.board.jungleTitle}>
           <header className="center-head">

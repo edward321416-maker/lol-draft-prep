@@ -42,8 +42,9 @@ export function MemoPanel({
   const [storageOpen] = useState(() => storage.available());
   const [writeFailed, setWriteFailed] = useState(false);
   const memoryOnly = !storageOpen || writeFailed;
-  const lane = state.lane;
-  const { row, scene } = view.evidence;
+  // The memo belongs to what the scene shows: the free review's candidate, or the practice combination.
+  const lane = view.sceneLane;
+  const { row, scene } = view.sceneEvidence;
   const visible = memos.filter((memo) => memo.sourceKind === sourceKind);
 
   const attached =
@@ -70,9 +71,9 @@ export function MemoPanel({
       range: state.range,
       window: state.window,
       lane,
-      ours: view.ours[lane],
-      theirs: view.current.theirs ?? {},
-      fixed: lane === "bot" ? (state.lanes.bot.fixed ?? null) : null,
+      ours: view.sceneOurs,
+      theirs: view.sceneTheirs ?? {},
+      fixed: lane === "bot" && !view.combo ? (state.lanes.bot.fixed ?? null) : null,
       row,
       scene,
     });

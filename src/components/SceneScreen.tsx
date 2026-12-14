@@ -8,6 +8,7 @@ import type { Action, AppState } from "../state/app";
 import type { AppView } from "../state/view";
 import { EvidencePanel } from "./EvidencePanel";
 import { Face } from "./Face";
+import { setLabel } from "./format";
 import { MemoPanel } from "./MemoPanel";
 
 /**
@@ -54,6 +55,15 @@ export function SceneScreen({
           </button>
         }
         controls={
+          view.combo ? (
+            <div className="combo-badge" data-testid="combo-badge">
+              <b>{t.pro.combo.badge}</b>
+              <span>{t.pro.combo.sets(setLabel(view.combo.lane, view.combo.ours, nameOf), setLabel(view.combo.lane, view.combo.theirs, nameOf))}</span>
+              <button type="button" className="secondary" data-testid="close-combo" onClick={() => dispatch({ type: "closeCombo" })}>
+                {t.pro.combo.back}
+              </button>
+            </div>
+          ) : (
           <div className="candidate-switch" role="group" aria-label={t.scene.candidates}>
             <span className="switch-label" aria-hidden="true">
               {t.scene.candidates}
@@ -78,6 +88,7 @@ export function SceneScreen({
               );
             })}
           </div>
+          )
         }
       />
 
