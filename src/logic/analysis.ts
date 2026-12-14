@@ -34,7 +34,36 @@ export function analyzeLane(
   windowSeconds: number = DEFAULT_WINDOW_SECONDS,
 ): LaneAnalysis {
   const expected = expectedOpponentSet(games, opponent.id, lane, range);
-  const theirs = expected?.set ?? null;
+  return analyzeAgainst(games, opponent, lane, ours, expected?.set ?? null, expected, range, windowSeconds);
+}
+
+/**
+ * The evidence for one exact combination, whatever the opponent usually plays: the champions of both sides are given, as
+ * in a practice draft where the coach has set them. Nothing about the opponent's usual pick enters (`usual` is null);
+ * a side that is missing a champion has no matches, which the caller reports as "not a full lane yet".
+ */
+export function analyzeCombination(
+  games: readonly GameRecord[],
+  opponent: { id: string; league: string },
+  lane: Lane,
+  ours: LaneSet,
+  theirs: LaneSet,
+  range: PatchRange,
+  windowSeconds: number = DEFAULT_WINDOW_SECONDS,
+): LaneAnalysis {
+  return analyzeAgainst(games, opponent, lane, ours, theirs, null, range, windowSeconds);
+}
+
+function analyzeAgainst(
+  games: readonly GameRecord[],
+  opponent: { id: string; league: string },
+  lane: Lane,
+  ours: LaneSet,
+  theirs: LaneSet | null,
+  expected: UsualPick | null,
+  range: PatchRange,
+  windowSeconds: number,
+): LaneAnalysis {
   if (!theirs) return { lane, ours, theirs, usual: null, scope: "none", rows: [], counts: NO_COUNTS, lead: null };
 
   const result = resolveMatches(games, {

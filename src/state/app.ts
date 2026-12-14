@@ -23,7 +23,8 @@ import {
   type PickMap,
   type TeamKey,
 } from "../logic/draft.ts";
-import { sameSet } from "../logic/matching.ts";
+import { isCompleteSet, sameSet } from "../logic/matching.ts";
+import { laneOfDraft } from "../logic/proDraft.ts";
 import { defaultPatchRange, listPatches, normalizeRange, type PatchRange } from "../logic/patch.ts";
 import { defaultOpponent, listTeams } from "../logic/teams.ts";
 import { resolveSceneIndex, type DraftMemo } from "../memo/memo.ts";
@@ -33,9 +34,11 @@ import {
   LANES,
   type GameRecord,
   type Lane,
+  type LaneSet,
   type Position,
   type WindowSeconds,
 } from "../model/game-record.ts";
+import { createProState, reducePro, type ProAction, type ProState } from "./pro.ts";
 
 export interface LaneState extends LaneCandidates {
   /** Which candidate the lane summary and the evidence follow. */
@@ -53,6 +56,19 @@ export interface EvidenceSelection {
 /** The three screens: the lane comparison (where the app opens), the ban-pick board, and the match scene. */
 export type Screen = "lanes" | "board" | "scene";
 
+/** The board has two ways to work: the free review of one slot at a time, and the pro-order practice of all twenty turns. */
+export type BoardMode = "free" | "pro";
+
+/**
+ * A combination the coach set up in the pro-order practice and opened in the match scene: the champions of both sides in
+ * one lane. While it is set, the scene shows the games with exactly this matchup, not the opponent's usual pick.
+ */
+export interface SceneCombo {
+  lane: Lane;
+  ours: LaneSet;
+  theirs: LaneSet;
+}
+
 export interface AppState {
   /** The screen on show. Everything below is kept while the coach moves between screens. */
   screen: Screen;
@@ -67,6 +83,12 @@ export interface AppState {
   lane: Lane;
   lanes: Record<Lane, LaneState>;
   evidence: EvidenceSelection;
+  /** Which way the board works. Both ways keep their own state while the coach moves between them and between screens. */
+  boardMode: BoardMode;
+  /** The pro-order practice: starts empty and never takes over what the free review holds. */
+  pro: ProState;
+  /** Set while the match scene shows a practice combination instead of the free review's candidate. */
+  sceneCombo: SceneCombo | null;
 }
 
 export type Action =
@@ -94,7 +116,13 @@ export type Action =
   | { type: "setFixedPosition"; position: Position }
   | { type: "selectGame"; gameId: string }
   | { type: "selectScene"; gameId: string; eventIndex: number }
-  | { type: "restoreMemo"; memo: DraftMemo };
+  | { type: "restoreMemo"; memo: DraftMemo }
+  | { type: "boardMode"; mode: BoardMode }
+  /** From the practice: open the match scene on the games with exactly this lane's two sets (a full lane on both teams). */
+  | { type: "openComboScene"; lane: Lane }
+  /** Back from a practice combination to the free review's candidate of the lane. */
+  | { type: "closeCombo" }
+  | ProAction;
 
 /** Lanes the coach has not touched follow the opponent and the patch range; edited lanes stay as they are. */
 function resuggest(
@@ -173,6 +201,9 @@ export function createInitialState(games: readonly GameRecord[]): AppState {
     lane: "bot",
     lanes,
     evidence: NO_EVIDENCE,
+    boardMode: "free",
+    pro: createProState(),
+    sceneCombo: null,
   };
 }
 
@@ -277,7 +308,8 @@ export function createReducer(games: readonly GameRecord[]) {
         const slot = action.lane ? slotForLane(lane, state.lanes[lane].fixed) : state.draft.slot;
         const next = action.lane ? withSlot(games, state, slot) : state;
         const sceneFrom = state.screen !== "scene" ? state.screen : state.sceneFrom;
-        return { ...next, screen: "scene", sceneFrom };
+        // A practice combination is left behind: this opens the free review's candidate.
+        return { ...next, screen: "scene", sceneFrom, sceneCombo: null, evidence: state.sceneCombo ? NO_EVIDENCE : next.evidence };
       }
 
       case "selectSlot":
@@ -334,6 +366,7 @@ export function createReducer(games: readonly GameRecord[]) {
         return {
           ...state,
           lane: action.lane,
+          sceneCombo: null,
           evidence: NO_EVIDENCE,
           draft: { ...state.draft, slot: slotForLane(action.lane, state.lanes[action.lane].fixed) },
         };
@@ -344,6 +377,7 @@ export function createReducer(games: readonly GameRecord[]) {
           ...state,
           lane,
           lanes: { ...state.lanes, [lane]: { ...state.lanes[lane], active: action.slot } },
+          sceneCombo: null,
           evidence: NO_EVIDENCE,
         };
       }
@@ -357,6 +391,7 @@ export function createReducer(games: readonly GameRecord[]) {
           ...state,
           lane,
           lanes: { ...state.lanes, [lane]: { ...current, slots, active: action.slot, suggested: false } },
+          sceneCombo: null,
           evidence: NO_EVIDENCE,
         };
       }
@@ -370,6 +405,7 @@ export function createReducer(games: readonly GameRecord[]) {
             ...state.lanes,
             bot: { ...setFixedChampion(current, action.champion), active: current.active, suggested: false },
           },
+          sceneCombo: null,
           evidence: NO_EVIDENCE,
         };
       }
@@ -382,6 +418,7 @@ export function createReducer(games: readonly GameRecord[]) {
           ...state,
           lane: "bot",
           lanes: { ...state.lanes, bot: { ...next, active: current.active, suggested: false } },
+          sceneCombo: null,
           evidence: NO_EVIDENCE,
           draft: { ...state.draft, slot: slotForLane("bot", action.position) },
         };
@@ -404,7 +441,14 @@ export function createReducer(games: readonly GameRecord[]) {
             ? resuggest(games, state.lanes, memo.opponent.id, memo.range)
             : suggestAll(games, memo.opponent.id, memo.range);
         const restoredLane = applyCandidateSet(lanes[memo.lane], memo.lane, memo.ours, memo.fixed);
+        // A memo made against champions other than the opponent's usual pick (a practice combination) reopens on those.
+        const baseline = expectedOpponentSet(games, memo.opponent.id, memo.lane, memo.range)?.set ?? null;
+        const combo: SceneCombo | null =
+          isCompleteSet(memo.lane, memo.theirs) && !(baseline && sameSet(memo.lane, memo.theirs, baseline))
+            ? { lane: memo.lane, ours: memo.ours, theirs: memo.theirs }
+            : null;
         return {
+          ...state,
           // A memo belongs to its evidence game, so it reopens on the match scene; "back" leads where it was opened from.
           screen: "scene",
           sceneFrom: state.screen === "scene" ? state.sceneFrom : state.screen,
@@ -417,7 +461,39 @@ export function createReducer(games: readonly GameRecord[]) {
           lane: memo.lane,
           lanes: { ...lanes, [memo.lane]: restoredLane },
           evidence: { gameId: memo.evidence?.gameId ?? null, eventIndex },
+          sceneCombo: combo,
         };
+      }
+
+      case "boardMode":
+        return action.mode === state.boardMode ? state : { ...state, boardMode: action.mode };
+
+      case "openComboScene": {
+        const combo = laneOfDraft(state.pro.draft, action.lane);
+        // Only a full lane on both teams is matched: anything less would be someone else's matchup shown as this one.
+        if (combo.missing.length > 0) return state;
+        return {
+          ...state,
+          screen: "scene",
+          sceneFrom: state.screen === "scene" ? state.sceneFrom : state.screen,
+          sceneCombo: { lane: action.lane, ours: combo.ours, theirs: combo.theirs },
+          evidence: NO_EVIDENCE,
+        };
+      }
+
+      case "closeCombo":
+        return state.sceneCombo ? { ...state, sceneCombo: null, evidence: NO_EVIDENCE } : state;
+
+      case "proSetup":
+      case "proFilter":
+      case "proPreview":
+      case "proPosition":
+      case "proConfirm":
+      case "proUndo":
+      case "proAssign":
+      case "proReset": {
+        const pro = reducePro(state.pro, action);
+        return pro === state.pro ? state : { ...state, pro };
       }
     }
   };

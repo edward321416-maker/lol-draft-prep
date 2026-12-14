@@ -1,11 +1,12 @@
-import { analyzeLane, type LaneAnalysis } from "../logic/analysis.ts";
+import { analyzeCombination, analyzeLane, type LaneAnalysis } from "../logic/analysis.ts";
 import type { JudgedMatch } from "../logic/judge.ts";
 import { listPatches } from "../logic/patch.ts";
 import { lanePressure, type LanePressure } from "../logic/pressure.ts";
 import { buildScenes, defaultScene, sceneForEvent, type Scene } from "../logic/scenes.ts";
 import { listTeams, opponentChoices, type TeamSummary } from "../logic/teams.ts";
+import { laneOfDraft, type ProLane } from "../logic/proDraft.ts";
 import { LANES, type GameRecord, type Lane, type LaneSet } from "../model/game-record.ts";
-import type { AppState } from "./app.ts";
+import type { AppState, SceneCombo } from "./app.ts";
 
 export interface EvidenceView {
   /** Games to choose from, best first. */
@@ -15,6 +16,16 @@ export interface EvidenceView {
   scene: Scene | null;
   /** The game a memo asked for is not in the current list (the data or the filters changed). */
   missing: boolean;
+}
+
+/** What the match of one lane of the practice says: it is told apart from "no record" because the lane may not be full yet. */
+export type ProMatch = "incomplete" | "opponent" | "league" | "none";
+
+/** One lane of the pro-order practice: the two sets, what is missing, and what the games say about exactly this matchup. */
+export interface ProLaneView extends ProLane {
+  match: ProMatch;
+  /** The analysis of exactly this matchup; null while the lane is not full on both teams. */
+  analysis: LaneAnalysis | null;
 }
 
 export interface AppView {
@@ -36,7 +47,20 @@ export interface AppView {
   candidates: [LaneAnalysis, LaneAnalysis];
   /** Both candidates of every lane, for layouts that show all six at once. */
   candidatesByLane: Record<Lane, [LaneAnalysis, LaneAnalysis]>;
+  /** The games of the selected lane's candidate against the opponent's usual pick (the free review). */
   evidence: EvidenceView;
+  /** The lane the match scene is about: the practice combination's lane when one is open, else the selected lane. */
+  sceneLane: Lane;
+  /** The practice combination the scene shows, or null for the free review's candidate. */
+  combo: SceneCombo | null;
+  /** The scene's analysis and evidence: of the practice combination when one is open, else the same as `current` and `evidence`. */
+  sceneCurrent: LaneAnalysis;
+  sceneEvidence: EvidenceView;
+  /** The champions of our side of the scene's matchup, and of the other side when the lane has one. */
+  sceneOurs: LaneSet;
+  sceneTheirs: LaneSet | null;
+  /** Each lane of the pro-order practice as the two teams' assigned picks make it. */
+  proLanes: Record<Lane, ProLaneView>;
 }
 
 const leadsCache = new WeakMap<readonly GameRecord[], boolean>();
@@ -75,15 +99,28 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
     ) as [LaneAnalysis, LaneAnalysis];
   }
   const candidates = candidatesByLane[state.lane];
-  const rows = current.rows;
-  const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
-  const row = chosen ?? rows[0] ?? null;
-  const scenes = row ? buildScenes(row.game, state.lane, row.opponentSide, state.window) : [];
-  const picked =
-    row && state.evidence.eventIndex !== null
-      ? sceneForEvent(row.game, scenes, state.evidence.eventIndex)
-      : undefined;
-  const scene = picked ?? defaultScene(scenes) ?? null;
+  const evidenceOf = (analysis: LaneAnalysis, lane: Lane): EvidenceView => {
+    const rows = analysis.rows;
+    const chosen = state.evidence.gameId ? rows.find((r) => r.game.gameId === state.evidence.gameId) : undefined;
+    const row = chosen ?? rows[0] ?? null;
+    const scenes = row ? buildScenes(row.game, lane, row.opponentSide, state.window) : [];
+    const picked =
+      row && state.evidence.eventIndex !== null ? sceneForEvent(row.game, scenes, state.evidence.eventIndex) : undefined;
+    const scene = picked ?? defaultScene(scenes) ?? null;
+    return { rows, row, scenes, scene, missing: state.evidence.gameId !== null && chosen === undefined };
+  };
+  const evidence = evidenceOf(current, state.lane);
+  const combo = state.sceneCombo;
+  const sceneCurrent = combo ? analyzeCombination(games, target, combo.lane, combo.ours, combo.theirs, state.range, state.window) : current;
+  const sceneEvidence = combo ? evidenceOf(sceneCurrent, combo.lane) : evidence;
+
+  const proLanes = {} as Record<Lane, ProLaneView>;
+  for (const lane of LANES) {
+    const made = laneOfDraft(state.pro.draft, lane);
+    const analysis = made.missing.length === 0 ? analyzeCombination(games, target, lane, made.ours, made.theirs, state.range, state.window) : null;
+    const match: ProMatch = !analysis ? "incomplete" : analysis.scope === "none" ? "none" : analysis.scope;
+    proLanes[lane] = { ...made, match, analysis };
+  }
 
   return {
     teams,
@@ -97,12 +134,13 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
     current,
     candidates,
     candidatesByLane,
-    evidence: {
-      rows,
-      row,
-      scenes,
-      scene,
-      missing: state.evidence.gameId !== null && chosen === undefined,
-    },
+    evidence,
+    sceneLane: combo ? combo.lane : state.lane,
+    combo,
+    sceneCurrent,
+    sceneEvidence,
+    sceneOurs: combo ? combo.ours : ours[state.lane],
+    sceneTheirs: combo ? combo.theirs : current.theirs,
+    proLanes,
   };
 }
