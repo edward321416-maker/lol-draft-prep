@@ -81,7 +81,8 @@ export function ChampionChooser({
   return (
     <section className="chooser" aria-label={t.chooser.title} data-testid="chooser">
       <div className="chooser-head">
-        <h3>{t.chooser.title}</h3>
+        {/* The section is labelled for screen readers; sighted users read the mode chips and the search field. */}
+        <h3 className="visually-hidden">{t.chooser.title}</h3>
         <div className="seg" role="group" aria-label={t.chooser.mode}>
           {(["pick", "banOurs", "banTheirs"] as const).map((mode) => (
             <button
@@ -96,24 +97,6 @@ export function ChampionChooser({
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="seg tabs" role="group" aria-label={t.chooser.positions}>
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className="chip"
-            aria-pressed={currentTab === tab}
-            data-position={tab}
-            onClick={() => pickTab(tab)}
-          >
-            {tab === "all" ? t.chooser.allPositions : t.position[tab]}
-          </button>
-        ))}
-      </div>
-
-      <div className="chooser-tools">
         <label className="search">
           <span className="visually-hidden">{t.chooser.search}</span>
           <input
@@ -125,6 +108,33 @@ export function ChampionChooser({
             onChange={(event) => dispatch({ type: "chooser", filter: { query: event.target.value } })}
           />
         </label>
+      </div>
+
+      <div className="chooser-filters">
+        <div className="seg tabs" role="group" aria-label={t.chooser.positions}>
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              className="chip"
+              aria-pressed={currentTab === tab}
+              data-position={tab}
+              onClick={() => pickTab(tab)}
+            >
+              {tab === "all" ? t.chooser.allPositions : t.position[tab]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="chooser-foot">
+        {filter.mode === "pick" && lane ? (
+          <p className="chooser-note" data-testid="fills-slot">
+            {t.chooser.fillsSlot(t.candidates.slot[activeSlot])}
+          </p>
+        ) : (
+          <span />
+        )}
         <label className="check">
           <input
             type="checkbox"
@@ -134,11 +144,6 @@ export function ChampionChooser({
           {t.chooser.showExcluded}
         </label>
       </div>
-      {filter.mode === "pick" && lane && (
-        <p className="chooser-note" data-testid="fills-slot">
-          {t.chooser.fillsSlot(t.candidates.slot[activeSlot])}
-        </p>
-      )}
 
       {tiles.length === 0 ? (
         <p className="chooser-empty">{t.chooser.none}</p>
@@ -162,7 +167,8 @@ export function ChampionChooser({
                 >
                   <Face name={tile.champion} position={filter.mode === "pick" ? slot : undefined} size={40} struck={banned} decorative />
                   <span className="tile-name">{nameOf(tile.champion)}</span>
-                  <small className="tile-status">{label}</small>
+                  {/* "Available" is the normal case and would repeat on every tile: only a screen reader hears it; the others say what is special. */}
+                  <small className={`tile-status${tile.status === "available" ? " visually-hidden" : ""}`}>{label}</small>
                   {reason && <span className="visually-hidden">{reason}</span>}
                 </button>
               </li>

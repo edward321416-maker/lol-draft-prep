@@ -11,6 +11,8 @@ export function Masthead({ source }: { source: GameSource | null }) {
           <span className="brand-mark" aria-hidden="true" />
           {t.appName}
         </div>
+        {/* The screen tabs are drawn here (see ScreenNav), so the brand, the screens and the language share one bar. */}
+        <div className="mast-nav" id="mast-nav" />
         <div className="mast-tools">
           {source && (
             <span className="sample-label" title={source.virtual ? t.source.virtualHint : undefined}>

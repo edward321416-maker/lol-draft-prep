@@ -43,29 +43,43 @@ export function SceneScreen({
 
   return (
     <div className="scene-screen" data-testid="scene-screen">
-      <div className="candidate-switch" role="group" aria-label={t.scene.candidates}>
-        {([0, 1] as const).map((slot) => {
-          const champion = laneState.slots[slot][moving] ?? "";
-          const active = laneState.active === slot;
-          return (
-            <button
-              key={slot}
-              type="button"
-              className="chip candidate-chip"
-              aria-pressed={active}
-              data-slot={slot}
-              onClick={() => dispatch({ type: "setActive", lane, slot })}
-            >
-              {champion && <Face name={champion} position={moving} size={30} tone="ours" decorative />}
-              <span>
-                <small>{t.candidates.slot[slot]}</small> {champion ? nameOf(champion) : "—"}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <EvidencePanel view={view} state={state} dispatch={dispatch} headingRef={headingRef} />
+      <EvidencePanel
+        view={view}
+        state={state}
+        dispatch={dispatch}
+        headingRef={headingRef}
+        lead={
+          <button type="button" className="secondary back-link" data-testid="scene-back" onClick={() => dispatch({ type: "goto", screen: state.sceneFrom })}>
+            {t.scene.back[state.sceneFrom]}
+          </button>
+        }
+        controls={
+          <div className="candidate-switch" role="group" aria-label={t.scene.candidates}>
+            <span className="switch-label" aria-hidden="true">
+              {t.scene.candidates}
+            </span>
+            {([0, 1] as const).map((slot) => {
+              const champion = laneState.slots[slot][moving] ?? "";
+              const active = laneState.active === slot;
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  className="chip candidate-chip"
+                  aria-pressed={active}
+                  data-slot={slot}
+                  onClick={() => dispatch({ type: "setActive", lane, slot })}
+                >
+                  {champion && <Face name={champion} position={moving} size={28} tone="ours" decorative />}
+                  <span>
+                    <small>{t.candidates.slot[slot]}</small> {champion ? nameOf(champion) : "—"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        }
+      />
 
       <MemoPanel
         view={view}
@@ -78,12 +92,6 @@ export function SceneScreen({
         onReopened={onReopened}
       />
 
-      <div className="screen-foot">
-        <span>{t.scene.switchHint}</span>
-        <button type="button" className="secondary" data-testid="scene-back" onClick={() => dispatch({ type: "goto", screen: state.sceneFrom })}>
-          {t.scene.back[state.sceneFrom]}
-        </button>
-      </div>
     </div>
   );
 }

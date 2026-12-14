@@ -45,12 +45,7 @@ export function candidateCount(t: Messages, analysis: LaneAnalysis, team: string
   if (counts.judgeable === 0) {
     return { main: <span>{t.candidates.allUnjudgeable(counts.matched)}</span>, note: null };
   }
-  const scopeNote = [
-    t.candidates.countScope(team),
-    counts.matched !== counts.judgeable ? t.candidates.judgeableShort(counts.judgeable, counts.matched) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // What the count counts is written once for the lane (the line above the cards); a screen reader still hears it on each card.
   return {
     main: (
       <span>
@@ -59,11 +54,14 @@ export function candidateCount(t: Messages, analysis: LaneAnalysis, team: string
           {" "}
           / {counts.judgeable} {t.candidates.games(counts.judgeable)}
         </span>
-        <span className="count-label"> · {t.candidates.countLabel}</span>
+        <span className="visually-hidden">
+          {" "}
+          · {t.candidates.countLabel} · {t.candidates.countScope(team)}
+        </span>
         {counts.judgeable < MIN_SAMPLE_GAMES && <span className="tag muted">{t.candidates.few}</span>}
       </span>
     ),
-    note: scopeNote,
+    note: counts.matched !== counts.judgeable ? t.candidates.judgeableShort(counts.judgeable, counts.matched) : null,
   };
 }
 
@@ -182,23 +180,25 @@ export function LaneLeads({
           <p className="leads-title" title={copy.title}>
             {lane === "bot" ? copy.groupAdc : copy.group}
           </p>
-          {shared ? (
-            <LeadRow lead={first.lead!} slot={0} shared details={details} testId={`${testIdBase}-shared`} />
-          ) : (
-            ([first, second] as const).map(
-              (analysis, slot) =>
-                analysis.lead && (
-                  <LeadRow
-                    key={slot}
-                    lead={analysis.lead}
-                    slot={slot as 0 | 1}
-                    shared={false}
-                    details={details}
-                    testId={`${testIdBase}-${slot}`}
-                  />
-                ),
-            )
-          )}
+          <div className="lead-grid">
+            {shared ? (
+              <LeadRow lead={first.lead!} slot={0} shared details={details} testId={`${testIdBase}-shared`} />
+            ) : (
+              ([first, second] as const).map(
+                (analysis, slot) =>
+                  analysis.lead && (
+                    <LeadRow
+                      key={slot}
+                      lead={analysis.lead}
+                      slot={slot as 0 | 1}
+                      shared={false}
+                      details={details}
+                      testId={`${testIdBase}-${slot}`}
+                    />
+                  ),
+              )
+            )}
+          </div>
         </>
       )}
     </div>
@@ -250,7 +250,10 @@ export function HoldControls({
   );
 }
 
-/** One candidate of one lane: the champion picker, `n / m` with what it counts, and the button that opens its games. */
+/**
+ * One candidate of one lane, drawn as one column of an A | B pair: the portrait with the button that says whether its games are
+ * the ones shown, the champion picker, and `n / m`. The two columns of a lane share their rows, so the numbers line up.
+ */
 export function CandidateCard({
   lane,
   slot,
@@ -282,18 +285,7 @@ export function CandidateCard({
         <span className="slot" aria-hidden="true">
           {t.candidates.slot[slot]}
         </span>
-        {current && <Face name={current} position={moving} size={44} tone="ours" decorative />}
-        <select
-          aria-label={t.candidates.pick(t.candidates.slot[slot], t.position[moving])}
-          value={current}
-          onChange={(event) => dispatch({ type: "setCandidate", lane, slot, champion: event.target.value })}
-        >
-          {pools[moving].map((champion) => (
-            <option key={champion} value={champion} disabled={champion === other}>
-              {nameOf(champion)}
-            </option>
-          ))}
-        </select>
+        {current && <Face name={current} position={moving} size={36} tone="ours" decorative />}
         <button
           type="button"
           className="evidence-choice"
@@ -304,6 +296,17 @@ export function CandidateCard({
           {active ? t.candidates.selected : t.candidates.viewGames}
         </button>
       </div>
+      <select
+        aria-label={t.candidates.pick(t.candidates.slot[slot], t.position[moving])}
+        value={current}
+        onChange={(event) => dispatch({ type: "setCandidate", lane, slot, champion: event.target.value })}
+      >
+        {pools[moving].map((champion) => (
+          <option key={champion} value={champion} disabled={champion === other}>
+            {nameOf(champion)}
+          </option>
+        ))}
+      </select>
       <div className="candidate-data" data-fact="count">
         {main}
       </div>

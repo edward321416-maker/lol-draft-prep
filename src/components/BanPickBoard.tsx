@@ -67,9 +67,9 @@ function TeamPanel({
                 {t.position[row.position].slice(0, 3)}
               </span>
               {row.champion ? (
-                <Face name={row.champion} position={row.position} size={48} tone={side} decorative />
+                <Face name={row.champion} position={row.position} size={40} tone={side} decorative />
               ) : (
-                <span className="face empty" style={{ ["--sz" as string]: "48px" }} aria-hidden="true">
+                <span className="face empty" style={{ ["--sz" as string]: "40px" }} aria-hidden="true">
                   +
                 </span>
               )}
@@ -207,18 +207,21 @@ export function BanPickBoard({
 
         <section className="panel board-center" aria-label={lane ? t.board.centerTitle(t.lane[lane]) : t.board.jungleTitle}>
           <header className="center-head">
-            <h2>{lane ? t.board.centerTitle(t.lane[lane]) : t.board.jungleTitle}</h2>
-            {lane && <span className="window-tag">{t.board.windowTag(windowName)}</span>}
+            <div className="center-title">
+              <h2>{lane ? t.board.centerTitle(t.lane[lane]) : t.board.jungleTitle}</h2>
+              {lane && <span className="window-tag">{t.board.windowTag(windowName)}</span>}
+            </div>
+            {lane && analysis && (
+              <div className="vsline" aria-label={t.board.previewing}>
+                <LaneSetFaces lane={lane} set={view.ours[lane]} tone="ours" size={36} />
+                <span className="vs">{t.versus}</span>
+                {analysis.theirs ? <LaneSetFaces lane={lane} set={analysis.theirs} tone="theirs" size={36} /> : <span className="vs">—</span>}
+              </div>
+            )}
           </header>
 
           {lane && analysis ? (
             <>
-              <div className="vsline" aria-label={t.board.previewing}>
-                <LaneSetFaces lane={lane} set={view.ours[lane]} tone="ours" size={60} />
-                <span className="vs">{t.versus}</span>
-                {analysis.theirs ? <LaneSetFaces lane={lane} set={analysis.theirs} tone="theirs" size={60} /> : <span className="vs">—</span>}
-              </div>
-
               <div className="cand-cards" role="group" aria-label={t.candidates.title(t.lane[lane])}>
                 {([0, 1] as const).map((index) => {
                   const candidate = view.candidatesByLane[lane][index];
@@ -236,7 +239,7 @@ export function BanPickBoard({
                       onClick={() => dispatch({ type: "setActive", lane, slot: index })}
                     >
                       <span className="cand-top">
-                        {champion && <Face name={champion} position={position} size={52} tone="ours" decorative />}
+                        {champion && <Face name={champion} position={position} size={44} tone="ours" decorative />}
                         <span className="cand-name">
                           <small>{t.board.candidate(t.candidates.slot[index])}</small>
                           <b>{champion ? nameOf(champion) : "—"}</b>
@@ -272,21 +275,23 @@ export function BanPickBoard({
                   </>
                 )}
                 {row && (
-                  <div className="first-involvement">
-                    {row.judgement.state === "involved" && involved ? (
-                      <>
-                        <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={44} tone="theirs" decorative />
-                        <span data-testid="first-involvement">
-                          {t.board.firstInvolvement(nameOf(row.game.teams[row.opponentSide].champions.jungle), formatClock(involved.t))}
-                        </span>
-                      </>
-                    ) : (
-                      <span>{t.board.noInvolvement}</span>
-                    )}
-                    <button type="button" className="primary" data-testid="open-scene" onClick={() => dispatch({ type: "openScene" })}>
+                  <>
+                    <div className="first-involvement">
+                      {row.judgement.state === "involved" && involved ? (
+                        <>
+                          <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={32} tone="theirs" decorative />
+                          <span data-testid="first-involvement">
+                            {t.board.firstInvolvement(nameOf(row.game.teams[row.opponentSide].champions.jungle), formatClock(involved.t))}
+                          </span>
+                        </>
+                      ) : (
+                        <span>{t.board.noInvolvement}</span>
+                      )}
+                    </div>
+                    <button type="button" className="secondary scene-link" data-testid="open-scene" onClick={() => dispatch({ type: "openScene" })}>
                       {t.board.openScene} ↗
                     </button>
-                  </div>
+                  </>
                 )}
               </div>
             </>
@@ -333,7 +338,7 @@ export function BanPickBoard({
                 ↶ {t.board.undo}
               </button>
             </div>
-            <p className="confirm-note" role="status" data-testid="confirm-note">
+            <p className={`confirm-note${block ? " blocked" : ""}`} role="status" data-testid="confirm-note">
               {block ? t.board.confirmBlocked(exclusionText(t, block)) : t.board.previewNote}
             </p>
           </div>

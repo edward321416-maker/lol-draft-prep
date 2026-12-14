@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type Ref } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type Ref } from "react";
 import { useChampionName, useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { JudgedMatch } from "../logic/judge";
@@ -49,11 +49,17 @@ export function EvidencePanel({
   state,
   dispatch,
   headingRef,
+  lead,
+  controls,
 }: {
   view: AppView;
   state: AppState;
   dispatch: Dispatch<Action>;
   headingRef: Ref<HTMLHeadingElement>;
+  /** Drawn before the heading in the panel's header row: the way back to the screen this one was opened from. */
+  lead?: ReactNode;
+  /** Drawn between the heading and the game picker: which candidate's games are shown. */
+  controls?: ReactNode;
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
@@ -107,9 +113,11 @@ export function EvidencePanel({
   return (
     <section className="panel evidence" aria-labelledby="evidence-title">
       <div className="section-title">
+        {lead}
         <h2 id="evidence-title" tabIndex={-1} ref={headingRef}>
           {t.evidence.title}
         </h2>
+        {controls}
         <div className="case-control">
           <label htmlFor="evidence-game-select">{t.evidence.gameSelect}</label>
           <select
@@ -139,7 +147,47 @@ export function EvidencePanel({
       ) : (
         <>
           <div className="evidence-grid">
-            <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} trackedFrom={trackedFrom} />
+            <div className="map-col">
+              <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} trackedFrom={trackedFrom} />
+              {scenes.length > 0 && scene && (
+                <div className="playback">
+                  <div className="rail-controls">
+                    <button type="button" className="play" onClick={togglePlay}>
+                      {playing ? t.playback.pause : t.playback.play}
+                    </button>
+                    <button type="button" aria-label={t.playback.previous} disabled={sceneIndex <= 0} onClick={() => pick(sceneIndex - 1)}>
+                      ‹
+                    </button>
+                    <button type="button" aria-label={t.playback.next} disabled={sceneIndex >= scenes.length - 1} onClick={() => pick(sceneIndex + 1)}>
+                      ›
+                    </button>
+                    <output>{t.playback.position(formatClock(scene.event.t), sceneIndex + 1, scenes.length)}</output>
+                  </div>
+                  <div className="rail">
+                    <input
+                      type="range"
+                      min={0}
+                      max={scenes.length - 1}
+                      value={Math.max(sceneIndex, 0)}
+                      aria-label={t.playback.slider}
+                      aria-valuetext={t.playback.valueText(formatClock(scene.event.t), sceneTitle(t, scene))}
+                      onChange={(event) => pick(Number(event.target.value))}
+                    />
+                    <ol className="rail-ticks" aria-hidden="true">
+                      {scenes.map((entry, index) => (
+                        <li
+                          key={entry.eventIndex}
+                          className={`${entry.engages ? "engage" : ""}${index === sceneIndex ? " current" : ""}`.trim()}
+                          style={{ ["--p" as string]: scenes.length > 1 ? index / (scenes.length - 1) : 0 }}
+                        >
+                          {formatClock(entry.event.t)}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+              )}
+            </div>
             <div className={`timeline ${reference ? "reference" : "own"}`} data-scope={row.scope}>
               <div className="source-row">
                 <span className={`source-tag ${reference ? "reference" : "own"}`} data-testid="source-tag">
@@ -153,7 +201,7 @@ export function EvidencePanel({
               </div>
               <h3 className="game-title">{teamsLabel(row.game, t.versus)}</h3>
               {reference && (
-                <p className="similar" data-testid="league-reference">
+                <p className="similar visually-hidden" data-testid="league-reference">
                   {t.evidence.referenceLine(teamsLabel(row.game, t.versus), row.game.patch)}
                 </p>
               )}
@@ -162,9 +210,9 @@ export function EvidencePanel({
                 {t.evidence.gameFacts(row.game.teams.blue.name, row.game.teams.red.name, row.game.gameNumber, row.game.patch, row.game.league)}
               </p>
               <div className="combos">
-                <LaneSetFaces lane={lane} set={gameSet(row, lane, "candidate")} tone="ours" size={44} />
+                <LaneSetFaces lane={lane} set={gameSet(row, lane, "candidate")} tone="ours" size={36} />
                 <span className="vs">{t.versus}</span>
-                <LaneSetFaces lane={lane} set={gameSet(row, lane, "opponent")} tone={reference ? "reference" : "theirs"} size={44} />
+                <LaneSetFaces lane={lane} set={gameSet(row, lane, "opponent")} tone={reference ? "reference" : "theirs"} size={36} />
               </div>
               <p className="verdict" data-state={row.judgement.state}>
                 {verdictText(t, nameOf, row, lane, state.window)}
@@ -211,7 +259,7 @@ export function EvidencePanel({
                           {names && <small>{names}</small>}
                         </span>
                         {entry.engages && (
-                          <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={34} tone="theirs" decorative />
+                          <Face name={row.game.teams[row.opponentSide].champions.jungle} position="jungle" size={30} tone="theirs" decorative />
                         )}
                       </button>
                     );
@@ -221,29 +269,6 @@ export function EvidencePanel({
             </div>
           </div>
 
-          {scenes.length > 0 && scene && (
-            <div className="playback">
-              <button type="button" onClick={togglePlay}>
-                {playing ? t.playback.pause : t.playback.play}
-              </button>
-              <button type="button" aria-label={t.playback.previous} disabled={sceneIndex <= 0} onClick={() => pick(sceneIndex - 1)}>
-                ‹
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={scenes.length - 1}
-                value={Math.max(sceneIndex, 0)}
-                aria-label={t.playback.slider}
-                aria-valuetext={t.playback.valueText(formatClock(scene.event.t), sceneTitle(t, scene))}
-                onChange={(event) => pick(Number(event.target.value))}
-              />
-              <button type="button" aria-label={t.playback.next} disabled={sceneIndex >= scenes.length - 1} onClick={() => pick(sceneIndex + 1)}>
-                ›
-              </button>
-              <output>{t.playback.position(formatClock(scene.event.t), sceneIndex + 1, scenes.length)}</output>
-            </div>
-          )}
         </>
       )}
     </section>

@@ -217,6 +217,7 @@ export const ko: Messages = {
     selected: "선택 중",
     countLabel: "상대 정글러 개입",
     countScope: (team) => `${team}의 이 조합 경기`,
+    unitHead: (team) => `정글러 개입 / 판정 세트 · ${team}의 이 조합`,
     judgeableShort: (judgeable, matched) => `${matched}세트 중 ${judgeable}세트 판정`,
     compare: (lane) => `${lane} 후보 두 명 비교`,
     noMatch: "이 조합의 상대 경기 0세트",
