@@ -103,7 +103,19 @@ export async function walkDemo(scope: Scope, locale: "en" | "ko", memoText: stri
   await expect(scope.getByRole("heading", { level: 1 })).toHaveText(text.boardTitle);
   await expect(scope.locator('.pick-row[data-side="ours"][data-position="support"]')).toHaveAttribute("data-status", "confirmed");
   await expect(scope.getByTestId("bans-ours").locator(".ban-slot.filled")).toHaveCount(1);
+
+  // 6. The pro-order practice needs no storage and no network: a turn is played, the free review is back as it was, and the
+  // scene shows its moment card with the distance from the first involvement.
+  await scope.getByTestId("mode-pro").click();
+  await scope.getByTestId("pro-board").waitFor();
+  await scope.locator('.pro-chooser .tile[data-champion="Ahri"]').click();
+  await scope.getByTestId("pro-confirm").click();
+  await expect(scope.getByTestId("pro-board")).toHaveAttribute("data-played", "1");
+  await scope.getByTestId("mode-free").click();
+  await expect(scope.locator('.pick-row[data-side="ours"][data-position="support"]')).toHaveAttribute("data-status", "confirmed");
   await tab("scene").click();
+  await expect(scope.getByTestId("moment")).toBeVisible();
+  await expect(scope.getByTestId("scene-delta")).toHaveAttribute("data-relation", /before|at|after/);
 }
 
 /** The champions each team puts in the pro-order practice, in the order each team makes them, and the ten bans. */
