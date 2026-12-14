@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
 
 const port = 4179;
+const e2eSpecs = ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts", "pro-draft.spec.ts", "scene-focus.spec.ts"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -26,8 +27,19 @@ export default defineConfig({
   projects: [
     {
       name: "e2e",
-      testMatch: ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts"],
+      testMatch: e2eSpecs,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // The same suite in the browsers installed on this machine (npm run test:browsers); they are not downloaded by this project.
+      name: "edge",
+      testMatch: e2eSpecs,
+      use: { ...devices["Desktop Edge"], channel: "msedge", viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "chrome",
+      testMatch: e2eSpecs,
+      use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1440, height: 900 } },
     },
     {
       // The offline demo, opened as a file; run it with `npm run demo:verify` (it builds and checks the file first).

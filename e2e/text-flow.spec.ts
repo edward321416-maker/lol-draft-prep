@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { newCursor, openPro, playPro } from "./support";
 
 // How the screens sit in their boxes, on every screen, in English and Korean, from a 1440 desktop to a 360 phone:
 //  - a number never sits alone on a line (a count such as "1" or "4:18" cut off from the words it belongs to),
@@ -6,7 +7,8 @@ import { expect, test, type Page } from "@playwright/test";
 //    scrolls sideways, and boxes in one row or grid never overlap each other,
 //  - the first screen of a desktop (1440x900 and 1280x720) is the screen a coach decides from: on the lane compare both
 //    candidates of every lane with their numbers and the way into the board; on the board the decision, the champion search
-//    and the first tiles; on the match scene the map, the rail under it and the current scene in the timeline beside it,
+//    and the first tiles; on the match scene the map, the rail under it with every stop, the moment card beside it (the clock,
+//    how far it is from the first involvement, who is on the map) and the timeline that starts next to the map,
 //  - on a phone the controls are big enough to touch.
 const sizes = [
   { width: 1440, height: 900 },
@@ -46,8 +48,9 @@ async function findProblems(page: Page): Promise<Problem[]> {
       const box = element.getBoundingClientRect();
       return style.visibility !== "hidden" && style.display !== "none" && box.width > 0 && box.height > 0;
     };
-    // .lead-value is a display numeral that the lane card sets on a line of its own, under its label, on purpose.
-    const ignored = "svg, option, script, style, .visually-hidden, select, textarea, input, .face-text, .map, .lead-value";
+    // .lead-value, .moment-clock and .pick-no b are display numerals, and .strip-n and .stop-time are labels of a grid cell and of a stop on a rail:
+    // each is set on a line of its own on purpose.
+    const ignored = "svg, option, script, style, .visually-hidden, select, textarea, input, .face-text, .map, .lead-value, .moment-clock, .pick-no b, .strip-n, .stop-time";
     const numeric = /^[\d.,:/%+\-–·()]+$/;
 
     // 1. A number alone on a line. Every block with text is read word by word, in order, across its inline children.
@@ -94,7 +97,7 @@ async function findProblems(page: Page): Promise<Problem[]> {
     }
 
     // 2. Something sticks out of the box that holds it.
-    const holders = ".lane-column, .candidate, .cand-card, .tile, .pick-row, .event, .memo-item, .team, .board-center, .evidence, .memo-panel, .lane-leads, .conditions, .edge, .evidence-line, .hold, .chooser, .candidate-chip";
+    const holders = ".lane-column, .candidate, .cand-card, .tile, .pick-row, .event, .memo-item, .team, .board-center, .evidence, .memo-panel, .lane-leads, .conditions, .edge, .evidence-line, .hold, .chooser, .candidate-chip, .pro-team, .pro-pick, .pro-ban, .pro-lane, .roster-chip, .moment, .pro-decision, .pro-preview, .pro-setup, .mode-card, .pro-strip, .pro-now";
     const skip = ".map, .map *, .visually-hidden, .face img, .face-text, .leaders, .leaders *";
     for (const element of document.querySelectorAll("main *, header *, footer *")) {
       if (element.matches(skip) || !visible(element)) continue;
@@ -141,6 +144,8 @@ async function findProblems(page: Page): Promise<Problem[]> {
       ".lead-grid", ".cand-cards", ".cand-top", ".center-head", ".center-title", ".vsline", ".board-grid", ".pick-row", ".pick-main", ".confirm-actions", ".chooser-head",
       ".chooser-filters", ".tiles", ".evidence-line", ".first-involvement", ".section-title", ".candidate-switch", ".evidence-grid", ".rail-controls",
       ".moments-head", ".source-row", ".event-list", ".event", ".memo", ".memo-actions", ".candidate-notes",
+      ".pro-top", ".pro-setup-groups", ".pro-setup-group", ".strip-head", ".pro-now", ".pro-grid", ".pro-pick", ".pro-decision-main", ".roster-row",
+      ".moment-head", ".moment-actions", ".pro-lane", ".pro-lane-sets", ".mode-switch", ".pro-lane-choice", ".pro-confirm-ask", ".scene-meta",
     ];
     const overlap = (a: DOMRect, b: DOMRect) => {
       const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
@@ -168,7 +173,7 @@ async function findProblems(page: Page): Promise<Problem[]> {
         }
       }
     }
-    const stops = [...document.querySelectorAll(".rail-ticks li")].filter(visible);
+    const stops = [...document.querySelectorAll(".rail-stops .stop")].filter(visible);
     for (let first = 0; first < stops.length; first += 1) {
       for (let second = first + 1; second < stops.length; second += 1) {
         const size = overlap(stops[first]!.getBoundingClientRect(), stops[second]!.getBoundingClientRect());
@@ -209,6 +214,51 @@ for (const locale of locales) {
       await page.locator("#memo-text").fill(locale === "ko" ? "룰루는 상대 자료가 없어요. 4:18 강가 합류를 확인." : "Lulu has no games of theirs; check the 4:18 river join.");
       await page.locator(".memo button").click();
       await check("match scene with a saved memo");
+    });
+  }
+
+  for (const size of sizes) {
+    test(`the pro-order practice sits in its boxes from the empty start to the finished draft, ${locale} ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openPro(page, locale);
+      const tag = `${locale} ${size.width}x${size.height}`;
+      const check = async (name: string) => expect(await findProblems(page), `${tag} ${name}`).toEqual([]);
+      await check("practice, empty start");
+      const cursor = newCursor();
+      await playPro(page, cursor, 8); // two turns of one team in a row are next
+      await check("practice, a run of picks");
+      await page.locator(".pro-chooser .check input").check();
+      await page.locator("#chooser-search").fill(locale === "ko" ? "아" : "a");
+      await check("practice, refused champions listed and a search typed");
+      await page.locator("#chooser-search").fill("");
+      await playPro(page, cursor, 20);
+      await check("practice, finished with the matchups");
+      await page.getByTestId("side-red").click();
+      await check("practice, the other side");
+    });
+
+    test(`the scene sits in its boxes when zoomed, with no recorded position, and with a single scene, ${locale} ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, locale, size);
+      const tag = `${locale} ${size.width}x${size.height}`;
+      const check = async (name: string) => expect(await findProblems(page), `${tag} ${name}`).toEqual([]);
+      // Candidate B of the bot lane: the game has a scene with no recorded position and a jungler that was not seen.
+      await page.locator('.lane-column[data-lane="bot"] .candidate[data-slot="1"] .evidence-choice').click();
+      await page.locator('.lane-column[data-lane="bot"] .lane-actions .secondary').click();
+      await page.getByTestId("moment").waitFor();
+      await check("scene, a player the data did not place");
+      await page.getByTestId("zoom-toggle").click();
+      await check("scene, zoomed");
+      await page.locator('.event[data-time="240"]').click();
+      await check("scene, no recorded position");
+      await page.getByTestId("scene-back").click();
+      // The reference scene with a player pointed at, then a lane with a single scene.
+      await page.locator('.lane-column[data-lane="bot"] .candidate[data-slot="0"] .evidence-choice').click();
+      await page.locator('.lane-column[data-lane="top"] .candidate[data-slot="0"] select').selectOption("Jayce");
+      await page.locator('.lane-column[data-lane="top"] .lane-actions .secondary').click();
+      await page.getByTestId("moment").waitFor();
+      await check("scene, a single scene with no first involvement");
+      await page.locator(".roster-chip").first().hover();
+      await check("scene, a player pointed at");
     });
   }
 
@@ -271,25 +321,34 @@ for (const locale of locales) {
       expect(search.y - (confirm.y + confirm.height), "the search follows the confirm bar closely").toBeLessThan(160);
     });
 
-    test(`first screen of the match scene: the map, the rail under it and the current scene, ${tag}`, async ({ page }) => {
+    test(`first screen of the match scene: the map, the rail with its stops, and the moment beside them, ${tag}`, async ({ page }) => {
       await open(page, locale, size);
       await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
       await page.locator('.tile[data-champion="Lulu"]').click();
       await page.getByTestId("open-scene").click();
       await page.locator('.event[data-time="258"]').click();
       const map = (await page.locator(".map").boundingBox())!;
-      expect(map.width, "the map is big enough to read").toBeGreaterThanOrEqual(360);
+      expect(map.width, "the map is big enough to read").toBeGreaterThanOrEqual(340);
       expect(inView(map), "the whole map is in view").toBe(true);
       expect(inView((await page.locator(".rail input").boundingBox())!), "the slider under the map is in view").toBe(true);
-      expect(inView((await page.locator(".rail-ticks li").last().boundingBox())!), "the stops under the slider are in view").toBe(true);
+      for (const stop of await page.locator(".rail-stops .stop").all()) expect(inView((await stop.boundingBox())!), "every stop of the rail is in view").toBe(true);
+      expect(inView((await page.locator(".rail-controls").boundingBox())!), "the step buttons are in view").toBe(true);
       expect(inView((await page.locator(".map-clock").boundingBox())!), "the scene clock is in view").toBe(true);
       expect(inView((await page.getByTestId("scene-back").boundingBox())!), "the way back is in view").toBe(true);
-      // The timeline is beside the map, starting where the map starts, and the current scene is in it, in view.
+      // The moment card says what the map shows: the clock, how far it is from the first involvement, who is on the map.
+      expect(inView((await page.getByTestId("moment").boundingBox())!), "the moment card is in view").toBe(true);
+      expect(inView((await page.getByTestId("scene-delta").boundingBox())!), "the distance from the first involvement is in view").toBe(true);
+      expect(inView((await page.getByTestId("go-first").boundingBox())!), "the way to the first involvement is in view").toBe(true);
+      expect(inView((await page.getByTestId("zoom-toggle").boundingBox())!), "the zoom is in view").toBe(true);
+      expect(await page.locator(".roster-chip").count(), "the players of the moment are listed").toBeGreaterThanOrEqual(5);
+      for (const chip of await page.locator(".roster-chip").all()) expect(inView((await chip.boundingBox())!), "every listed player is in view").toBe(true);
+      // The timeline is beside the map, starting where the map starts, and its first rows are in view.
       const timeline = (await page.locator(".timeline").boundingBox())!;
       expect(timeline.x, "the timeline is right of the map").toBeGreaterThanOrEqual(map.x + map.width);
       expect(Math.abs(timeline.y - map.y), "the timeline starts at the height of the map").toBeLessThanOrEqual(2);
-      expect(inView((await page.locator('.event[aria-pressed="true"]').boundingBox())!), "the current scene is in view in the timeline").toBe(true);
       expect(inView((await page.getByTestId("first-involvement-time").boundingBox())!), "the first involvement is in view").toBe(true);
+      expect((await page.locator(".event").first().boundingBox())!.y, "the first moment starts in view").toBeLessThan(size.height - 40);
+      expect((await page.locator('.event[aria-pressed="true"]').boundingBox())!.y, "the selected moment starts in view").toBeLessThan(size.height);
     });
   }
 

@@ -105,3 +105,122 @@ export async function walkDemo(scope: Scope, locale: "en" | "ko", memoText: stri
   await expect(scope.getByTestId("bans-ours").locator(".ban-slot.filled")).toHaveCount(1);
   await tab("scene").click();
 }
+
+/** The champions each team puts in the pro-order practice, in the order each team makes them, and the ten bans. */
+export interface ProPlan {
+  ours: [string, "top" | "jungle" | "mid" | "adc" | "support" | null][];
+  theirs: [string, "top" | "jungle" | "mid" | "adc" | "support" | null][];
+  bans: string[];
+}
+
+/** Ezreal + Lulu meet Lucian + Pyke in the bot lane, Renekton meets Gnar in the top lane, Ahri meets Taliyah in the mid lane. */
+export const PRO_PLAN: ProPlan = {
+  ours: [["Renekton", "top"], ["Ezreal", "adc"], ["Lulu", "support"], ["Ahri", "mid"], ["Maokai", "jungle"]],
+  theirs: [["Gnar", "top"], ["Lucian", "adc"], ["Pyke", "support"], ["Taliyah", "mid"], ["Vi", "jungle"]],
+  bans: ["Aatrox", "Azir", "Braum", "Camille", "Fiora", "Hecarim", "Jayce", "Jinx", "Kai'Sa", "Karma"],
+};
+
+/** Where a plan stands: how many picks of each team and how many bans were played, and how many turns in all. */
+export interface ProCursor {
+  ours: number;
+  theirs: number;
+  ban: number;
+  played: number;
+}
+
+export const newCursor = (): ProCursor => ({ ours: 0, theirs: 0, ban: 0, played: 0 });
+
+/** Opens the board in the pro-order practice, in `locale`, with our side and draft order set when they are given. */
+export async function openPro(page: Page, locale: "en" | "ko", setup: { side?: "blue" | "red"; order?: "first" | "second" } = {}) {
+  await page.goto("/");
+  await page.locator(".lane-column").first().waitFor();
+  if ((await page.locator("html").getAttribute("lang")) !== locale) await page.locator(".locale-switch").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await page.locator('.screen-nav .tab[data-screen="board"]').click();
+  await page.getByTestId("mode-pro").click();
+  await page.getByTestId("pro-board").waitFor();
+  if (setup.side) await page.getByTestId(`side-${setup.side}`).click();
+  if (setup.order) await page.getByTestId(`order-${setup.order}`).click();
+}
+
+/** Plays one turn through the screen: preview the champion, give a pick its lane, confirm. */
+export async function playProTurn(page: Page, champion: string, lane: ProPlan["ours"][number][1] | "skip" = "skip") {
+  const before = Number(await page.getByTestId("pro-board").getAttribute("data-played"));
+  await page.locator(`.pro-chooser .tile[data-champion="${champion}"]`).click();
+  if (lane !== "skip") await page.locator(`.pro-lane-choice [data-position="${lane ?? "none"}"]`).click();
+  await page.getByTestId("pro-confirm").click();
+  await expect(page.getByTestId("pro-board")).toHaveAttribute("data-played", String(before + 1));
+}
+
+/** Plays the plan from where the cursor stands up to `to` turns played, by whoever the screen says is to act. */
+export async function playPro(page: Page, cursor: ProCursor, to: number, plan: ProPlan = PRO_PLAN) {
+  while (cursor.played < to) {
+    const now = page.getByTestId("pro-now");
+    const team = (await now.getAttribute("data-team")) as "ours" | "theirs";
+    const kind = await now.getAttribute("data-kind");
+    if (kind === "pick") {
+      const [champion, lane] = plan[team][cursor[team]++]!;
+      await playProTurn(page, champion, lane);
+    } else {
+      await playProTurn(page, plan.bans[cursor.ban++]!);
+    }
+    cursor.played += 1;
+  }
+}
+
+export interface TextRun {
+  text: string;
+  fontSize: number;
+  contrast: number;
+}
+
+/** Every visible text run with its font size and the contrast between its colour and the background behind it. */
+export async function measureText(page: Page): Promise<TextRun[]> {
+  return page.evaluate(() => {
+    type Rgba = [number, number, number, number];
+    const parse = (value: string): Rgba => {
+      const m = value.match(/rgba?\(([^)]+)\)/);
+      if (!m) return [0, 0, 0, 0];
+      const [r = 0, g = 0, b = 0, a = 1] = m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number);
+      return [r, g, b, a];
+    };
+    const over = (top: Rgba, below: Rgba): Rgba => {
+      const a = top[3] + below[3] * (1 - top[3]);
+      if (a === 0) return [0, 0, 0, 0];
+      const mix = (i: 0 | 1 | 2) => (top[i] * top[3] + below[i] * below[3] * (1 - top[3])) / a;
+      return [mix(0), mix(1), mix(2), a];
+    };
+    const luminance = ([r, g, b]: Rgba) => {
+      const f = (v: number) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const background = (element: Element): Rgba => {
+      const layers: Rgba[] = [];
+      for (let node: Element | null = element; node; node = node.parentElement) layers.push(parse(getComputedStyle(node).backgroundColor));
+      let result: Rgba = [12, 20, 30, 1];
+      for (const layer of layers.reverse()) result = over(layer, result);
+      return result;
+    };
+    const found: { text: string; fontSize: number; contrast: number }[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? "";
+      const element = node.parentElement;
+      if (!text || !element) continue;
+      if (element.closest("svg, option, script, style, [aria-hidden='true'], :disabled, .visually-hidden")) continue;
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      if (style.visibility === "hidden" || style.display === "none" || box.width === 0 || box.height === 0) continue;
+      const back = background(element);
+      const fore = over(parse(style.color), back);
+      const a = luminance(fore);
+      const b = luminance(back);
+      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      found.push({ text: text.slice(0, 48), fontSize: parseFloat(style.fontSize), contrast: Math.round(contrast * 100) / 100 });
+    }
+    return found;
+  });
+}

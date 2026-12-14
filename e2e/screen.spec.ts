@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { measureText } from "./support";
 
 // What every screen must keep, in both languages and at the four widths people use (1440, 1280, 820, 390):
 //  - nothing scrolls sideways,
@@ -37,63 +38,6 @@ const toScene = async (page: Page) => {
   await page.getByTestId("scene-screen").waitFor();
   await page.locator('.event[data-time="258"]').click();
 };
-
-interface TextRun {
-  text: string;
-  fontSize: number;
-  contrast: number;
-}
-
-/** Every visible text run with its font size and the contrast between its colour and the background behind it. */
-async function measureText(page: Page): Promise<TextRun[]> {
-  return page.evaluate(() => {
-    type Rgba = [number, number, number, number];
-    const parse = (value: string): Rgba => {
-      const m = value.match(/rgba?\(([^)]+)\)/);
-      if (!m) return [0, 0, 0, 0];
-      const [r = 0, g = 0, b = 0, a = 1] = m[1]!.split(/[ ,/]+/).filter(Boolean).map(Number);
-      return [r, g, b, a];
-    };
-    const over = (top: Rgba, below: Rgba): Rgba => {
-      const a = top[3] + below[3] * (1 - top[3]);
-      if (a === 0) return [0, 0, 0, 0];
-      const mix = (i: 0 | 1 | 2) => (top[i] * top[3] + below[i] * below[3] * (1 - top[3])) / a;
-      return [mix(0), mix(1), mix(2), a];
-    };
-    const luminance = ([r, g, b]: Rgba) => {
-      const f = (v: number) => {
-        const c = v / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const background = (element: Element): Rgba => {
-      const layers: Rgba[] = [];
-      for (let node: Element | null = element; node; node = node.parentElement) layers.push(parse(getComputedStyle(node).backgroundColor));
-      let result: Rgba = [12, 20, 30, 1];
-      for (const layer of layers.reverse()) result = over(layer, result);
-      return result;
-    };
-    const found: { text: string; fontSize: number; contrast: number }[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const element = node.parentElement;
-      if (!text || !element) continue;
-      if (element.closest("svg, option, script, style, [aria-hidden='true'], :disabled, .visually-hidden")) continue;
-      const style = getComputedStyle(element);
-      const box = element.getBoundingClientRect();
-      if (style.visibility === "hidden" || style.display === "none" || box.width === 0 || box.height === 0) continue;
-      const back = background(element);
-      const fore = over(parse(style.color), back);
-      const a = luminance(fore);
-      const b = luminance(back);
-      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      found.push({ text: text.slice(0, 48), fontSize: parseFloat(style.fontSize), contrast: Math.round(contrast * 100) / 100 });
-    }
-    return found;
-  });
-}
 
 for (const locale of locales) {
   for (const size of sizes) {

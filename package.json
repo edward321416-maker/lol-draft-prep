@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "e2e:install": "node scripts/install-browser.mjs",
     "test:e2e": "playwright test --project=e2e",
+    "test:browsers": "playwright test --project=edge --project=chrome",
     "screenshots": "playwright test --project=screenshots",
     "fixtures:export": "node scripts/export-fixtures.ts",
     "local:report": "node scripts/local-report.ts",
