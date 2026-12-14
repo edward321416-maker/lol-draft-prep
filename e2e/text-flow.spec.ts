@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// How the text sits in its boxes, on every screen, in English and Korean, from a 1440 desktop to a 360 phone:
+// How the screens sit in their boxes, on every screen, in English and Korean, from a 1440 desktop to a 360 phone:
 //  - a number never sits alone on a line (a count such as "1" or "4:18" cut off from the words it belongs to),
-//  - nothing sticks out of the card, panel or tile that holds it, and nothing is cut off by an overflow rule,
-//  - the first screen of a desktop shows the way into the board for every lane, with both candidates of every lane in view.
+//  - nothing sticks out of the card, panel or tile that holds it, nothing is cut off by an overflow rule, the page never
+//    scrolls sideways, and boxes in one row or grid never overlap each other,
+//  - the first screen of a desktop (1440x900 and 1280x720) is the screen a coach decides from: on the lane compare both
+//    candidates of every lane with their numbers and the way into the board; on the board the decision, the champion search
+//    and the first tiles; on the match scene the map, the rail under it and the current scene in the timeline beside it,
+//  - on a phone the controls are big enough to touch.
 const sizes = [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },
@@ -28,21 +32,22 @@ async function open(page: Page, locale: Locale, size: { width: number; height: n
 }
 
 interface Problem {
-  kind: "orphan" | "outside" | "clipped";
+  kind: "orphan" | "outside" | "clipped" | "overlap";
   text: string;
   detail: string;
 }
 
-/** The three problems, found in the page as it is now. */
+/** The four problems, found in the page as it is now. */
 async function findProblems(page: Page): Promise<Problem[]> {
   return page.evaluate(() => {
-    const problems: { kind: "orphan" | "outside" | "clipped"; text: string; detail: string }[] = [];
+    const problems: { kind: "orphan" | "outside" | "clipped" | "overlap"; text: string; detail: string }[] = [];
     const visible = (element: Element) => {
       const style = getComputedStyle(element);
       const box = element.getBoundingClientRect();
       return style.visibility !== "hidden" && style.display !== "none" && box.width > 0 && box.height > 0;
     };
-    const ignored = "svg, option, script, style, .visually-hidden, select, textarea, input, .face-text, .map";
+    // .lead-value is a display numeral that the lane card sets on a line of its own, under its label, on purpose.
+    const ignored = "svg, option, script, style, .visually-hidden, select, textarea, input, .face-text, .map, .lead-value";
     const numeric = /^[\d.,:/%+\-–·()]+$/;
 
     // 1. A number alone on a line. Every block with text is read word by word, in order, across its inline children.
@@ -128,6 +133,48 @@ async function findProblems(page: Page): Promise<Problem[]> {
     if (document.documentElement.scrollWidth > document.documentElement.clientWidth) {
       problems.push({ kind: "clipped", text: "page", detail: `page is ${document.documentElement.scrollWidth} wide in ${document.documentElement.clientWidth}` });
     }
+
+    // 4. Boxes laid out side by side in one row or grid do not overlap. (Markers on the map are fanned over each other on
+    // purpose and positioned boxes are left out; the stops under the map's rail are positioned, so they are checked apart.)
+    const rows = [
+      ".mast-inner", ".page-title", ".conditions", ".field", ".lane-columns", ".lane-head", ".lane-actions", ".compare-head", ".candidate-pair", ".candidate-line",
+      ".lead-grid", ".cand-cards", ".cand-top", ".center-head", ".center-title", ".vsline", ".board-grid", ".pick-row", ".pick-main", ".confirm-actions", ".chooser-head",
+      ".chooser-filters", ".tiles", ".evidence-line", ".first-involvement", ".section-title", ".candidate-switch", ".evidence-grid", ".rail-controls",
+      ".moments-head", ".source-row", ".event-list", ".event", ".memo", ".memo-actions", ".candidate-notes",
+    ];
+    const overlap = (a: DOMRect, b: DOMRect) => {
+      const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      return width > 1.5 && height > 1.5 ? `${Math.round(width)}x${Math.round(height)}` : null;
+    };
+    for (const selector of rows) {
+      for (const container of document.querySelectorAll(selector)) {
+        if (!visible(container) || container.closest(".visually-hidden")) continue;
+        const children = [...container.children].filter((child) => {
+          const position = getComputedStyle(child).position;
+          return visible(child) && position !== "absolute" && position !== "fixed";
+        });
+        for (let first = 0; first < children.length; first += 1) {
+          for (let second = first + 1; second < children.length; second += 1) {
+            const size = overlap(children[first]!.getBoundingClientRect(), children[second]!.getBoundingClientRect());
+            if (size) {
+              problems.push({
+                kind: "overlap",
+                text: (container.textContent ?? "").trim().slice(0, 40),
+                detail: `${selector}: ${children[first]!.className || children[first]!.tagName} and ${children[second]!.className || children[second]!.tagName} overlap by ${size}`,
+              });
+            }
+          }
+        }
+      }
+    }
+    const stops = [...document.querySelectorAll(".rail-ticks li")].filter(visible);
+    for (let first = 0; first < stops.length; first += 1) {
+      for (let second = first + 1; second < stops.length; second += 1) {
+        const size = overlap(stops[first]!.getBoundingClientRect(), stops[second]!.getBoundingClientRect());
+        if (size) problems.push({ kind: "overlap", text: `${stops[first]!.textContent} ${stops[second]!.textContent}`, detail: `rail stops overlap by ${size}` });
+      }
+    }
     return problems;
   });
 }
@@ -166,28 +213,119 @@ for (const locale of locales) {
   }
 
   for (const size of sizes.slice(0, 2)) {
-    test(`the way into each lane's board, and both candidates of every lane, are on the first screen, ${locale} ${size.width}x${size.height}`, async ({
-      page,
-    }) => {
+    const tag = `${locale} ${size.width}x${size.height}`;
+    const inView = (box: { y: number; height: number }) => box.y >= 0 && box.y + box.height <= size.height;
+
+    test(`first screen of the lane compare: both candidates of every lane, their numbers and the way into the board, ${tag}`, async ({ page }) => {
       await open(page, locale, size);
+      const numeralTops: Record<number, number[]> = { 0: [], 1: [] };
       for (const lane of ["top", "mid", "bot"]) {
         const column = page.locator(`.lane-column[data-lane="${lane}"]`);
         for (const button of [column.locator(".lane-actions .primary"), column.locator(".lane-actions .secondary")]) {
-          const box = (await button.boundingBox())!;
-          expect(box.y + box.height, `${lane}: the button is above the fold of ${size.height}px`).toBeLessThanOrEqual(size.height);
+          expect(inView((await button.boundingBox())!), `${lane}: the way into the board and the scene is on the first screen`).toBe(true);
         }
-        // Both candidates are in view: the cards of A and B end above the fold on a 900px screen.
-        if (size.height >= 900) {
-          for (const slot of [0, 1]) {
-            const card = (await column.locator(`.candidate[data-slot="${slot}"]`).boundingBox())!;
-            expect(card.y + card.height, `${lane} candidate ${slot}: in view`).toBeLessThanOrEqual(size.height);
-          }
+        const cards = [(await column.locator('.candidate[data-slot="0"]').boundingBox())!, (await column.locator('.candidate[data-slot="1"]').boundingBox())!];
+        // A and B are two columns of one row.
+        expect(Math.abs(cards[0]!.y - cards[1]!.y), `${lane}: A and B start at one height`).toBeLessThanOrEqual(1);
+        expect(cards[0]!.x + cards[0]!.width, `${lane}: A is left of B`).toBeLessThanOrEqual(cards[1]!.x + 1);
+        for (const slot of [0, 1]) {
+          const card = column.locator(`.candidate[data-slot="${slot}"]`);
+          // The name (the picker) and the number with its denominator are in view without scrolling, and the number is not empty.
+          expect(inView((await card.locator("select").boundingBox())!), `${lane} candidate ${slot}: the name is in view`).toBe(true);
+          const number = (await card.locator(".candidate-data").boundingBox())!;
+          expect(inView(number), `${lane} candidate ${slot}: the number is in view`).toBe(true);
+          await expect(card.locator(".candidate-data")).toContainText(/\d/);
+          numeralTops[slot]!.push(Math.round(number.y));
         }
+        // The gold lead block starts on the first screen too.
+        expect((await column.locator(".lane-leads").boundingBox())!.y, `${lane}: the gold lead starts in view`).toBeLessThan(size.height - 40);
       }
+      // The same candidate of the three lanes has its number at one height.
+      for (const slot of [0, 1]) expect(new Set(numeralTops[slot]).size, `numbers of candidate ${slot} line up across the lanes: ${numeralTops[slot]}`).toBe(1);
       // Pressing the button opens the board on that lane, with the lane's candidates.
       await page.locator('.lane-column[data-lane="mid"] .lane-actions .primary').click();
       await expect(page.getByTestId("board")).toBeVisible();
       await expect(page.locator('.cand-card[data-slot="0"]')).toContainText(locale === "ko" ? "아리" : "Ahri");
+    });
+
+    test(`first screen of the board: the decision, the champion search and the first tiles, ${tag}`, async ({ page }) => {
+      await open(page, locale, size);
+      await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
+      await page.getByTestId("board").waitFor();
+      for (const slot of [0, 1]) expect(inView((await page.locator(`.cand-card[data-slot="${slot}"]`).boundingBox())!), `candidate ${slot} is in view`).toBe(true);
+      expect(inView((await page.getByTestId("confirm-pick").boundingBox())!), "the confirm button is in view").toBe(true);
+      expect(inView((await page.getByTestId("undo-draft").boundingBox())!), "undo is in view").toBe(true);
+      expect(inView((await page.locator("#chooser-search").boundingBox())!), "the champion search is in view").toBe(true);
+      const firstTile = (await page.locator(".tile").first().boundingBox())!;
+      expect(firstTile.y, "the first row of champions starts on the first screen").toBeLessThan(size.height - 40);
+      // The board uses the whole width: the two team panels sit at the page's gutters and the centre has room.
+      const ours = (await page.locator(".team.ours").boundingBox())!;
+      const theirs = (await page.locator(".team.theirs").boundingBox())!;
+      const centre = (await page.locator(".board-center").boundingBox())!;
+      expect(Math.abs(ours.x - 32), "our panel starts at the gutter").toBeLessThanOrEqual(1);
+      expect(Math.abs(theirs.x + theirs.width - (size.width - 32)), "their panel ends at the gutter").toBeLessThanOrEqual(1);
+      expect(centre.width, "the centre is wide enough for two candidates and the tiles").toBeGreaterThanOrEqual(520);
+      // The search sits above the tiles, close to the decision: no longer scroll between the two.
+      const search = (await page.locator("#chooser-search").boundingBox())!;
+      const confirm = (await page.getByTestId("confirm-pick").boundingBox())!;
+      expect(search.y - (confirm.y + confirm.height), "the search follows the confirm bar closely").toBeLessThan(160);
+    });
+
+    test(`first screen of the match scene: the map, the rail under it and the current scene, ${tag}`, async ({ page }) => {
+      await open(page, locale, size);
+      await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
+      await page.locator('.tile[data-champion="Lulu"]').click();
+      await page.getByTestId("open-scene").click();
+      await page.locator('.event[data-time="258"]').click();
+      const map = (await page.locator(".map").boundingBox())!;
+      expect(map.width, "the map is big enough to read").toBeGreaterThanOrEqual(360);
+      expect(inView(map), "the whole map is in view").toBe(true);
+      expect(inView((await page.locator(".rail input").boundingBox())!), "the slider under the map is in view").toBe(true);
+      expect(inView((await page.locator(".rail-ticks li").last().boundingBox())!), "the stops under the slider are in view").toBe(true);
+      expect(inView((await page.locator(".map-clock").boundingBox())!), "the scene clock is in view").toBe(true);
+      expect(inView((await page.getByTestId("scene-back").boundingBox())!), "the way back is in view").toBe(true);
+      // The timeline is beside the map, starting where the map starts, and the current scene is in it, in view.
+      const timeline = (await page.locator(".timeline").boundingBox())!;
+      expect(timeline.x, "the timeline is right of the map").toBeGreaterThanOrEqual(map.x + map.width);
+      expect(Math.abs(timeline.y - map.y), "the timeline starts at the height of the map").toBeLessThanOrEqual(2);
+      expect(inView((await page.locator('.event[aria-pressed="true"]').boundingBox())!), "the current scene is in view in the timeline").toBe(true);
+      expect(inView((await page.getByTestId("first-involvement-time").boundingBox())!), "the first involvement is in view").toBe(true);
+    });
+  }
+
+  for (const size of sizes.slice(-2)) {
+    test(`on a phone the controls are big enough to touch, ${locale} ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, locale, size);
+      const heights = (selector: string) => page.locator(selector).evaluateAll((nodes) => nodes.filter((node) => (node as HTMLElement).offsetParent !== null).map((node) => Math.round(node.getBoundingClientRect().height)));
+      const atLeast = async (selector: string, minimum: number) => {
+        const found = await heights(selector);
+        expect(found.length, `${selector} exists`).toBeGreaterThan(0);
+        expect(Math.min(...found), `${selector}: tallest target of ${found}`).toBeGreaterThanOrEqual(minimum);
+      };
+      await atLeast(".tab", 44);
+      await atLeast(".locale-switch", 40);
+      await atLeast(".conditions select", 40);
+      await atLeast(".conditions .chip", 40);
+      await atLeast(".lane-actions button", 40);
+      await atLeast(".candidate select", 40);
+      await atLeast(".evidence-choice", 40);
+      // The way into the board of the first lane is on the first screen of the phone.
+      const first = (await page.locator(".lane-column").first().locator(".lane-actions .primary").boundingBox())!;
+      expect(first.y + first.height, "the first lane's way into the board is on the first screen").toBeLessThanOrEqual(size.height);
+
+      await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
+      await page.getByTestId("board").waitFor();
+      await atLeast(".confirm", 44);
+      await atLeast(".confirm-actions .secondary", 44);
+      await atLeast(".tile", 40);
+      await atLeast(".pick-main", 44);
+      await atLeast(".chooser .chip", 40);
+      await page.getByTestId("open-scene").click();
+      await atLeast(".event", 44);
+      await atLeast(".rail-controls button", 40);
+      await atLeast(".back-link", 40);
+      await atLeast(".candidate-chip", 40);
+      await atLeast(".memo button", 44);
     });
   }
 }

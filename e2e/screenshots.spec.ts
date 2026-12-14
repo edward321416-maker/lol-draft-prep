@@ -30,7 +30,12 @@ for (const locale of ["en", "ko"] as const) {
       const suffix = `${size.width}x${size.height}`;
       const outDir = locale === "en" ? root : path.join(root, "ko");
       mkdirSync(outDir, { recursive: true });
-      const shot = (name: string) => page.screenshot({ path: path.join(outDir, `${name}-${suffix}.png`), fullPage: true });
+      // From the top of the page every time: sticky panels and the scroll left by earlier clicks must not change a capture.
+      const shot = async (name: string) => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await page.screenshot({ path: path.join(outDir, `${name}-${suffix}.png`), fullPage: true });
+      };
 
       // A fixed clock and zone, so the "saved at" time in the memo list does not change between runs.
       await page.clock.setFixedTime(new Date("2026-12-13T09:00:00Z"));
