@@ -4,7 +4,8 @@ import { PRO_TURNS, isComplete, picksOf, teamOfTurn } from "../logic/proDraft.ts
 import { buildMemo } from "../memo/memo.ts";
 import type { Position } from "../model/game-record.ts";
 import { createInitialState, createReducer, type Action, type AppState } from "./app.ts";
-import { proTiles } from "./pro.ts";
+import { CHAMPIONS } from "../champions/catalog.ts";
+import { practiceCounts, lockedPicks, proTiles } from "./pro.ts";
 import { deriveView } from "./view.ts";
 import { championPool } from "../logic/candidates.ts";
 
@@ -225,5 +226,59 @@ describe("a practice combination in the match scene", () => {
     const restored = run(fresh(), { type: "restoreMemo", memo });
     expect(restored.sceneCombo).toEqual({ lane: "bot", ours: { adc: "Ezreal", support: "Lulu" }, theirs: { adc: "Lucian", support: "Pyke" } });
     expect(deriveView(fixtureGames, restored).sceneEvidence.row?.game.gameId).toBe("VG-013");
+  });
+});
+
+describe("hard Fearless", () => {
+  const series = () => run(fresh(), { type: "proSeries", format: 5 });
+  it("seals only a completed game and reopens bans, with side and order independent of history", () => {
+    const start = series();
+    const partial = play(start, 0, 19);
+    expect(run(partial, { type: "proNext" })).toBe(partial);
+    const done = play(partial, 19);
+    const next = run(done, { type: "proNext" }, { type: "proSetup", oursSide: "red", oursOrder: "second" });
+    expect(next.pro.history).toEqual([done.pro.draft]);
+    expect(practiceCounts(next.pro)).toEqual({ excluded: 10, bans: 0, picks: 0, remaining: 163 });
+    expect(lockedPicks(next.pro).get("Lulu")).toEqual({ game: 1, team: "ours" });
+    expect(lockedPicks(next.pro).get("Pyke")).toEqual({ game: 1, team: "theirs" });
+    for (const champion of ["Lulu", "룰루", "Pyke", "Renekton", "Gnar", "103", "Unknown"]) {
+      expect(run(next, { type: "proPreview", champion })).toBe(next);
+    }
+    const search = run(next, { type: "proFilter", filter: { query: "룰루" } });
+    expect(proTiles(search.pro, pools)[0]).toMatchObject({ selectable: false, lock: { game: 1, team: "ours" } });
+    const pickTurn = play(next, 0, 6);
+    expect(practiceCounts(pickTurn.pro)).toEqual({ excluded: 10, bans: 6, picks: 0, remaining: 157 });
+    expect(run(pickTurn, { type: "proPreview", champion: "Gnar" })).toBe(pickTurn);
+    expect(run(pickTurn, { type: "proReset" }).pro.history).toBe(next.pro.history);
+    expect(run(pickTurn, { type: "proSetup", oursOrder: "first", confirmRestart: true }).pro.history).toBe(next.pro.history);
+    expect(run(next, { type: "proUndo" })).toBe(next);
+  });
+
+  it("keeps history, preview and team identity through read-only review and opponent changes", () => {
+    const live = run(play(series()), { type: "proNext" }, { type: "proPreview", champion: "Aatrox" });
+    expect(run(live, { type: "proSeries", format: 3 })).toBe(live);
+    const past = run(live, { type: "proReview", index: 0 });
+    expect(run(past, { type: "proReset" }, { type: "proConfirm" }, { type: "proUndo" }, { type: "proNext" },
+      { type: "proAssign", turn: 6, position: null }, { type: "proSeries", format: 1, confirmed: true })).toBe(past);
+    expect(run(past, { type: "openComboScene", lane: "bot" }).sceneCombo?.game).toBe(1);
+    const other = run(past, { type: "setOpponent", opponentId: "another" });
+    expect(other.pro.history).toEqual([]);
+    const restored = run(other, { type: "setOpponent", opponentId: live.opponentId }, { type: "proReview", index: null });
+    expect(restored.pro).toEqual(live.pro);
+    expect(run(restored, { type: "proSeries", format: 3, confirmed: true }).pro.history).toEqual([]);
+  });
+
+  it("plays five games, reusing only the same ten bans, without double subtraction", () => {
+    expect(CHAMPIONS).toHaveLength(173);
+    let state = series();
+    const available = CHAMPIONS.filter(c => !PLAN.bans.includes(c.en));
+    for (let i = 0; i < 5; i++) {
+      expect(practiceCounts(state.pro).remaining).toBe(173 - i * 10);
+      const picks = available.slice(i * 10, i * 10 + 10).map((c): [string, null] => [c.en, null]);
+      state = play(state, 0, 20, { bans: PLAN.bans, ours: picks.slice(0, 5), theirs: picks.slice(5) });
+      expect(practiceCounts(state.pro)).toEqual({ excluded: i * 10, bans: 10, picks: 10, remaining: 153 - i * 10 });
+      if (i < 4) state = run(state, { type: "proNext" });
+    }
+    expect(run(state, { type: "proNext" })).toBe(state);
   });
 });

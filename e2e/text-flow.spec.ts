@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { newCursor, openPro, playPro } from "./support";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { newCursor, openPro, playPro, seenProblems } from "./support";
 
 // How the screens sit in their boxes, on every screen, in English and Korean, from a 1440 desktop to a 360 phone:
 //  - a number never sits alone on a line (a count such as "1" or "4:18" cut off from the words it belongs to),
@@ -326,9 +326,10 @@ for (const locale of locales) {
       await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
       await page.locator('.tile[data-champion="Lulu"]').click();
       await page.getByTestId("open-scene").click();
-      await page.locator('.event[data-time="258"]').click();
+      // The rail is in view and is clicked in place, so the page is not scrolled to reach the row.
+      await page.locator('.rail-stops .stop[data-time="258"]').click();
       const map = (await page.locator(".map").boundingBox())!;
-      expect(map.width, "the map is big enough to read").toBeGreaterThanOrEqual(340);
+      expect(map.width, "the map is big enough to read").toBeGreaterThanOrEqual(360);
       expect(inView(map), "the whole map is in view").toBe(true);
       expect(inView((await page.locator(".rail input").boundingBox())!), "the slider under the map is in view").toBe(true);
       for (const stop of await page.locator(".rail-stops .stop").all()) expect(inView((await stop.boundingBox())!), "every stop of the rail is in view").toBe(true);
@@ -347,8 +348,54 @@ for (const locale of locales) {
       expect(timeline.x, "the timeline is right of the map").toBeGreaterThanOrEqual(map.x + map.width);
       expect(Math.abs(timeline.y - map.y), "the timeline starts at the height of the map").toBeLessThanOrEqual(2);
       expect(inView((await page.getByTestId("first-involvement-time").boundingBox())!), "the first involvement is in view").toBe(true);
-      expect((await page.locator(".event").first().boundingBox())!.y, "the first moment starts in view").toBeLessThan(size.height - 40);
-      expect((await page.locator('.event[aria-pressed="true"]').boundingBox())!.y, "the selected moment starts in view").toBeLessThan(size.height);
+      for (const row of await page.locator(".event").all()) expect(inView((await row.boundingBox())!), "every key moment is in view, whole").toBe(true);
+      expect(inView((await page.locator('.event[aria-pressed="true"]').boundingBox())!), "the current scene is in view in the timeline").toBe(true);
+    });
+
+    // The example of the brief: 3:25 river, 3:42 tower dive (the first involvement), 4:18 fight. Opening the scene, jumping to the
+    // first involvement and stepping on to the next observation must leave the map, the rail with its times, the controls, the
+    // moment card and every row of the list whole on the first screen, with nothing scrolled and no focus moved by the page.
+    // "In view" is not taken from the boxes alone: a row hidden by an inner scroll area or lying under something else fails too.
+    test(`first screen of the match scene, the 3:25 -> 3:42 -> 4:18 example: every row whole, nothing scrolled, ${tag}`, async ({ page }) => {
+      await open(page, locale, size);
+      await page.locator('.lane-column[data-lane="bot"] .lane-actions .primary').click();
+      await page.locator('.tile[data-champion="Lulu"]').click();
+      await page.getByTestId("open-scene").click();
+      await page.getByTestId("moment").waitFor();
+      const rows = page.locator(".event");
+      await expect(rows).toHaveCount(4);
+      const stage = async (name: string, focused?: string) => {
+        const seen = async (label: string, target: Locator) => expect(await seenProblems(target), `${tag} ${name}: ${label}`).toEqual([]);
+        await seen("the map", page.locator(".map"));
+        await seen("the clock on the map", page.locator(".map-clock"));
+        await seen("the step buttons", page.locator(".rail-controls"));
+        await seen("the slider", page.locator(".rail input"));
+        for (const stop of await page.locator(".rail-stops .stop").all()) await seen("a time under the rail", stop);
+        await seen("the note under the rail", page.getByTestId("rail-note"));
+        await seen("the moment card", page.getByTestId("moment"));
+        await seen("the distance from the first involvement", page.getByTestId("scene-delta"));
+        await seen("the way to the first involvement", page.getByTestId("go-first"));
+        await seen("the zoom", page.getByTestId("zoom-toggle"));
+        await seen("the verdict", page.locator(".verdict"));
+        for (let index = 0; index < 4; index += 1) await seen(`row ${index + 1} of the list (the one before the first involvement, the first involvement and the last scene included)`, rows.nth(index));
+        await seen("the current scene row", page.locator('.event[aria-pressed="true"]'));
+        // The list is the one box that may scroll inside itself, and four rows need no scrollbar of their own.
+        const spare = await page.locator(".event-list").evaluate((node) => node.scrollHeight - node.clientHeight);
+        expect(spare, `${tag} ${name}: the list of four rows scrolls inside itself by ${spare}px`).toBeLessThanOrEqual(1);
+        if (focused) await expect(page.getByTestId(focused), `${tag} ${name}: the page moved focus`).toBeFocused();
+      };
+      await stage("opened");
+      await page.getByTestId("go-first").click();
+      await expect(page.locator(".map-clock")).toHaveText("3:42");
+      await stage("the first involvement", "go-first");
+      await page.getByTestId("next-observation").click();
+      await expect(page.locator(".map-clock")).toHaveText("4:18");
+      await expect(rows.nth(3)).toHaveAttribute("aria-pressed", "true");
+      await stage("the last scene, 4:18", "next-observation");
+      await page.getByTestId("prev-observation").click();
+      await page.getByTestId("prev-observation").click();
+      await expect(page.locator(".map-clock")).toHaveText("3:25");
+      await stage("the scene before the first involvement, 3:25", "prev-observation");
     });
   }
 
@@ -385,6 +432,16 @@ for (const locale of locales) {
       await atLeast(".back-link", 40);
       await atLeast(".candidate-chip", 40);
       await atLeast(".memo button", 44);
+      await page.locator('.screen-nav [data-screen="board"]').click();
+      await page.getByTestId("mode-pro").click();
+      await atLeast(".strip-button", 44);
+      await atLeast(".pro-center .confirm", 44);
+      await atLeast(".pro-chooser .chip", 40);
+      const outside = await page.locator(".strip-button").evaluateAll((buttons) =>
+        buttons.filter((button) => button.getBoundingClientRect().bottom > button.parentElement!.getBoundingClientRect().bottom + 0.5)
+          .map((button) => button.parentElement!.dataset.turn),
+      );
+      expect(outside, "phone touch targets must fit their order row").toEqual([]);
     });
   }
 }

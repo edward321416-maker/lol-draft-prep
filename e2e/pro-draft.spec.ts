@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PRO_TURNS, PRO_TURN_COUNT } from "../src/logic/proDraft";
-import { PRO_PLAN, measureText, newCursor, openPro, playPro, playProTurn, type ProPlan } from "./support";
+import { PRO_PLAN, measureText, newCursor, openPro, playPro, playProTurn, practiceFirstScreen, type ProPlan } from "./support";
 
 // The pro-order practice: twenty turns in the pro order (bans 1: F S F S F S, picks 1: F S S F F S, bans 2: S F S F, picks 2: S F F S,
 // F being the first-pick team), our side and draft order set apart from each other, a champion never used twice, a pick's number apart
@@ -206,7 +206,7 @@ test("a pick's number is apart from its lane: the lane is assigned later, and a 
 
 test("the position filter only narrows the list: any champion can be picked for any turn, and flex champions are marked", async ({ page }) => {
   await openPro(page, "en");
-  await expect(page.locator(".pro-chooser .tile")).toHaveCount(39);
+  await expect(page.locator(".pro-chooser .tile")).toHaveCount(173);
   await page.locator('.pro-chooser .tabs [data-position="mid"]').click();
   const mid = await page.locator(".pro-chooser .tile").count();
   expect(mid).toBeGreaterThan(0);
@@ -217,7 +217,7 @@ test("the position filter only narrows the list: any champion can be picked for 
   expect(support).toContain("Lulu");
   expect(support).not.toContain("Ahri");
   await page.locator('.pro-chooser .tabs [data-position="all"]').click();
-  await expect(page.locator(".pro-chooser .tile")).toHaveCount(39);
+  await expect(page.locator(".pro-chooser .tile")).toHaveCount(173);
   expect(await page.locator('.pro-chooser .tile[data-flex="true"]').count()).toBe(0);
   // Search by name in English or Korean narrows too.
   await page.locator("#chooser-search").fill("lee sin");
@@ -394,5 +394,17 @@ for (const locale of ["en", "ko"] as const) {
       await playPro(page, cursor, 20);
       await check("finished");
     });
+  }
+}
+
+for (const locale of ["ko", "en"] as const) {
+  for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
+    for (const setup of [{ side: "red", order: "first" }, { side: "blue", order: "second" }] as const) {
+      test(`the practice shows the acting team, the preview and confirm, the search and the first row of champions together on the first screen, ${locale} ${size.width}x${size.height} ${setup.side} ${setup.order}`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await openPro(page, locale, setup);
+        await practiceFirstScreen(page);
+      });
+    }
   }
 }

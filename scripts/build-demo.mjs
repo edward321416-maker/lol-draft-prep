@@ -1,6 +1,6 @@
 // Builds the offline demo: ONE self-contained HTML file with the app and the virtual games inside.
 //
-//   npm run demo:build -- <output .html file> [--force]
+//   npm run demo:build -- <output .html file> [--force] [--map-only]
 //
 // The file opens straight from the disk (file://) in a browser: no server, no install, no network.
 // The build uses vite.demo.config.ts (no local-data plugin, no .env files, no source maps), writes into a temporary
@@ -18,7 +18,7 @@ const force = args.includes("--force");
 const target = args.find((arg) => !arg.startsWith("--"));
 
 if (!target || !target.toLowerCase().endsWith(".html")) {
-  console.error("Usage: npm run demo:build -- <output .html file> [--force]");
+  console.error("Usage: npm run demo:build -- <output .html file> [--force] [--map-only]");
   process.exit(1);
 }
 const out = path.resolve(target);
@@ -36,6 +36,7 @@ try {
     root: repo,
     configFile: path.join(repo, "vite.demo.config.ts"),
     mode: "production",
+    define: { __MAP_ONLY__: JSON.stringify(args.includes("--map-only")) },
     logLevel: "warn",
     build: { outDir, emptyOutDir: true },
   });

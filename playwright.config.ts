@@ -5,6 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
 
 const port = 4179;
+// The same app with one virtual game given a long list of scenes (vite.longlist.config.ts), for e2e/long-list.spec.ts only.
+const longPort = 4180;
 const e2eSpecs = ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts", "pro-draft.spec.ts", "scene-focus.spec.ts"];
 
 export default defineConfig({
@@ -16,14 +18,23 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: `npm run build && npm run preview -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    // Always the virtual fixtures, whatever the shell has set.
-    env: { DRAFT_PREP_DATA_DIR: "" },
-  },
+  webServer: [
+    {
+      command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+      url: `http://localhost:${port}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      // Always the virtual fixtures, whatever the shell has set.
+      env: { DRAFT_PREP_DATA_DIR: "" },
+    },
+    {
+      command: `npx vite --config vite.longlist.config.ts --port ${longPort} --strictPort`,
+      url: `http://localhost:${longPort}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { DRAFT_PREP_DATA_DIR: "" },
+    },
+  ],
   projects: [
     {
       name: "e2e",
@@ -40,6 +51,22 @@ export default defineConfig({
       name: "chrome",
       testMatch: e2eSpecs,
       use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1440, height: 900 } },
+    },
+    {
+      // A game with many scenes: the list of scenes is cut to the first screen and keeps the open scene in view inside itself.
+      name: "long-list",
+      testMatch: "long-list.spec.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${longPort}`, viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "long-list-edge",
+      testMatch: "long-list.spec.ts",
+      use: { ...devices["Desktop Edge"], channel: "msedge", baseURL: `http://localhost:${longPort}`, viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: "long-list-chrome",
+      testMatch: "long-list.spec.ts",
+      use: { ...devices["Desktop Chrome"], channel: "chrome", baseURL: `http://localhost:${longPort}`, viewport: { width: 1440, height: 900 } },
     },
     {
       // The offline demo, opened as a file; run it with `npm run demo:verify` (it builds and checks the file first).

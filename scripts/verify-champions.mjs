@@ -35,6 +35,8 @@ const enIds = Object.keys(en.data).sort();
 const koIds = Object.keys(ko.data).sort();
 check("both languages list the same champions with the same keys", JSON.stringify(enIds) === JSON.stringify(koIds) && enIds.every((id) => en.data[id].key === ko.data[id].key));
 
+check("the practice catalog contains the complete roster", JSON.stringify(enIds) === JSON.stringify(CHAMPIONS.map(entry => entry.id).sort()));
+
 // The catalog against the lists.
 const wrong = [];
 for (const entry of CHAMPIONS) {

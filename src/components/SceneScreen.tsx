@@ -45,6 +45,7 @@ export function SceneScreen({
   return (
     <div className="scene-screen" data-testid="scene-screen">
       <EvidencePanel
+        virtual={sourceKind === "fixture"}
         view={view}
         state={state}
         dispatch={dispatch}
@@ -57,7 +58,7 @@ export function SceneScreen({
         controls={
           view.combo ? (
             <div className="combo-badge" data-testid="combo-badge">
-              <b>{t.pro.combo.badge}</b>
+              <b>{t.pro.combo.badge}{view.combo.game && " · G" + view.combo.game}</b>
               <span>{t.pro.combo.sets(setLabel(view.combo.lane, view.combo.ours, nameOf), setLabel(view.combo.lane, view.combo.theirs, nameOf))}</span>
               <button type="button" className="secondary" data-testid="close-combo" onClick={() => dispatch({ type: "closeCombo" })}>
                 {t.pro.combo.back}

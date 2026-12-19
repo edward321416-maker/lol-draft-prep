@@ -20,7 +20,8 @@ import {
 } from "../logic/proDraft";
 import { LANES, POSITIONS, type Position } from "../model/game-record";
 import type { Action, AppState } from "../state/app";
-import { proTiles, type ProTile } from "../state/pro";
+import { SeriesBar, useSeriesText } from "./SeriesBar";
+import { displayDraft, positionsOfChampion, proTiles, type ProTile } from "../state/pro";
 import type { AppView } from "../state/view";
 import { Face } from "./Face";
 
@@ -65,6 +66,8 @@ function Setup({ state, dispatch }: { state: AppState; dispatch: Dispatch<Action
   const { t } = useI18n();
   const { draft } = state.pro;
   const played = draft.actions.length;
+  const changed = played > 0 || state.pro.preview !== null;
+  const text = useSeriesText();
   const [pendingOrder, setPendingOrder] = useState<"first" | "second" | null>(null);
   const [resetting, setResetting] = useState(false);
   const chip = (pressed: boolean, label: string, onClick: () => void, testId: string) => (
@@ -86,13 +89,13 @@ function Setup({ state, dispatch }: { state: AppState; dispatch: Dispatch<Action
           {chip(
             draft.setup.oursOrder === "first",
             t.pro.setup.first,
-            () => (played === 0 ? dispatch({ type: "proSetup", oursOrder: "first" }) : setPendingOrder("first")),
+            () => (draft.setup.oursOrder === "first" ? setPendingOrder(null) : !changed ? dispatch({ type: "proSetup", oursOrder: "first" }) : setPendingOrder("first")),
             "order-first",
           )}
           {chip(
             draft.setup.oursOrder === "second",
             t.pro.setup.second,
-            () => (played === 0 ? dispatch({ type: "proSetup", oursOrder: "second" }) : setPendingOrder("second")),
+            () => (draft.setup.oursOrder === "second" ? setPendingOrder(null) : !changed ? dispatch({ type: "proSetup", oursOrder: "second" }) : setPendingOrder("second")),
             "order-second",
           )}
         </div>
@@ -120,19 +123,19 @@ function Setup({ state, dispatch }: { state: AppState; dispatch: Dispatch<Action
               type="button"
               className="secondary"
               data-testid="reset-pro"
-              aria-disabled={played === 0}
-              title={played === 0 ? t.pro.reset.empty : undefined}
+              aria-disabled={!changed}
+              title={!changed ? t.pro.reset.empty : undefined}
               onClick={() => {
-                if (played > 0) setResetting(true);
+                if (changed) setResetting(true);
               }}
             >
-              {t.pro.reset.button}
+              {state.pro.format === 1 ? t.pro.reset.button : text.restart}
             </button>
           )}
         </div>
       </div>
-      <p className="pro-setup-note">{t.pro.setup.note}</p>
-      {pendingOrder && played > 0 && (
+      <p className="pro-setup-note visually-hidden">{t.pro.setup.note}</p>
+      {pendingOrder && changed && (
         <p className="pro-restart notice" role="alertdialog" aria-label={t.pro.setup.restartAsk(played)} data-testid="restart-ask">
           <span>{t.pro.setup.restartAsk(played)}</span>
           <button
@@ -301,7 +304,7 @@ export function ModeSwitch({ mode, dispatch }: { mode: "free" | "pro"; dispatch:
           onClick={() => dispatch({ type: "boardMode", mode: entry })}
         >
           <b>{entry === "free" ? t.pro.mode.free : t.pro.mode.pro}</b>
-          <small>{entry === "free" ? t.pro.mode.freeHint : t.pro.mode.proHint}</small>
+          <small className={mode === "pro" ? "visually-hidden" : undefined}>{entry === "free" ? t.pro.mode.freeHint : t.pro.mode.proHint}</small>
         </button>
       ))}
     </div>
@@ -385,7 +388,7 @@ function TeamColumn({
                   <b>{nameOf(pick.champion)}</b>
                   <label className="pick-lane">
                     <span className="visually-hidden">{t.pro.panel.laneLabel(nameOf(pick.champion))}</span>
-                    <select
+                    <select disabled={state.pro.review !== null}
                       value={pick.position ?? ""}
                       data-testid={`lane-select-${team}-${pick.turn + 1}`}
                       onChange={(event) =>
@@ -427,7 +430,7 @@ function TeamColumn({
 }
 
 /** The champions of the catalog for this turn: search, a position filter that only narrows the list, and one tile each. */
-function ProChooser({ state, pools, dispatch }: { state: AppState; pools: Record<Position, string[]>; dispatch: Dispatch<Action> }) {
+function ProChooser({ state, pools, dispatch, teamName }: { teamName: TeamName; state: AppState; pools: Record<Position, string[]>; dispatch: Dispatch<Action> }) {
   const { t, locale } = useI18n();
   const nameOf = useChampionName();
   const { pro } = state;
@@ -437,8 +440,10 @@ function ProChooser({ state, pools, dispatch }: { state: AppState; pools: Record
     return [...list].sort((a, b) => nameOf(a.champion).localeCompare(nameOf(b.champion), locale === "ko" ? "ko" : "en"));
   }, [pro, pools, nameOf, locale]);
   const flexCount = tiles.filter((tile) => tile.flex).length;
+  const text = useSeriesText();
   const tileLabel = (tile: ProTile) => t.pro.chooser.tile[tile.status];
   const tileReason = (tile: ProTile) => {
+    if (tile.lock) return text.game(tile.lock.game) + " · " + teamName(tile.lock.team);
     if (!tile.refusal) return null;
     return tile.refusal.kind === "taken"
       ? tile.refusal.use.kind === "ban"
@@ -486,7 +491,6 @@ function ProChooser({ state, pools, dispatch }: { state: AppState; pools: Record
           {t.chooser.showExcluded}
         </label>
       </div>
-      <p className="chooser-note pro-filter-note">{t.pro.chooser.filterNote}</p>
       {complete ? (
         <p className="chooser-empty">{t.pro.chooser.over}</p>
       ) : tiles.length === 0 ? (
@@ -501,11 +505,11 @@ function ProChooser({ state, pools, dispatch }: { state: AppState; pools: Record
                   type="button"
                   className="tile"
                   data-champion={tile.champion}
-                  data-status={tile.status}
+                  data-status={tile.lock ? "locked" : tile.status}
                   data-selectable={tile.selectable}
                   data-flex={tile.flex}
                   aria-disabled={!tile.selectable}
-                  title={reason ?? (tile.flex ? tile.positions.map((position) => t.position[position]).join(" · ") : nameOf(tile.champion))}
+                  title={reason ?? (!tile.positions.length ? text.noSample : tile.flex ? tile.positions.map((position) => t.position[position]).join(" · ") : nameOf(tile.champion))}
                   onClick={() => {
                     if (tile.selectable) dispatch({ type: "proPreview", champion: tile.champion });
                   }}
@@ -513,26 +517,28 @@ function ProChooser({ state, pools, dispatch }: { state: AppState; pools: Record
                   <Face name={tile.champion} size={40} struck={tile.status === "ourBan" || tile.status === "theirBan"} decorative />
                   <span className="tile-name">{nameOf(tile.champion)}</span>
                   {tile.flex && <small className="tile-flex">{t.pro.chooser.flex}</small>}
-                  <small className={`tile-status${tile.status === "available" ? " visually-hidden" : ""}`}>{tileLabel(tile)}</small>
-                  {reason && <span className="visually-hidden">{reason}</span>}
+                  <small className={`tile-status${tile.status === "available" && !tile.lock ? " visually-hidden" : ""}`}>{tile.lock ? reason : tileLabel(tile)}</small>
+                  {reason && !tile.lock && <span className="visually-hidden">{reason}</span>}
                 </button>
               </li>
             );
           })}
         </ul>
       )}
+      <p className="chooser-note pro-filter-note">{t.pro.chooser.filterNote}</p>
     </section>
   );
 }
 
 /** The decision of the turn: the previewed champion, the one strong confirm button with undo beside it, and the lane of a pick. */
-function Decision({ state, ownTeam, theirTeam, message, dispatch }: { state: AppState; ownTeam: string; theirTeam: string; message: string | null; dispatch: Dispatch<Action> }) {
+function Decision({ state, ownTeam, theirTeam, message, dispatch, pools }: { pools: Record<Position, string[]>; state: AppState; ownTeam: string; theirTeam: string; message: string | null; dispatch: Dispatch<Action> }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
   const { pro } = state;
   const { draft } = pro;
   const turn = nextTurn(draft);
   const teamName: TeamName = (team) => (team === "ours" ? ownTeam : theirTeam);
+  const text = useSeriesText();
   const preview = pro.preview;
   const team = turn ? teamOfTurn(draft.setup, turn) : null;
   const picks = team ? picksOf(draft, team) : [];
@@ -568,15 +574,16 @@ function Decision({ state, ownTeam, theirTeam, message, dispatch }: { state: App
           })()
         : null)
     : null;
+  const noSample = preview && !positionsOfChampion(pools, preview).length;
   const canConfirm = preview !== null && blockedBy === null;
-  const note = blockedBy ? t.pro.decide.blocked(refusalText(t, nameOf, teamName, blockedBy)) : (message ?? t.pro.decide.previewNote);
+  const note = blockedBy ? t.pro.decide.blocked(refusalText(t, nameOf, teamName, blockedBy)) : (message ?? (noSample ? text.noSample : t.pro.decide.previewNote));
   return (
     <section className="pro-decision" aria-label={t.pro.decide.title} data-testid="pro-decision">
       <div className="pro-decision-main">
         <div className="pro-preview" data-testid="pro-preview" data-empty={preview === null}>
           {preview ? (
             <>
-              <Face name={preview} size={56} tone={team} decorative />
+              <Face name={preview} size={48} tone={team} decorative />
               <span className="preview-text">
                 <small>{t.pro.decide.previewing}</small>
                 <b>{nameOf(preview)}</b>
@@ -606,14 +613,21 @@ function Decision({ state, ownTeam, theirTeam, message, dispatch }: { state: App
             </button>
             {undo}
           </div>
-          <p className={`confirm-note${blockedBy ? " blocked" : ""}`} role="status" data-testid="pro-note">
-            {note}
-          </p>
         </div>
       </div>
+      <p className={`confirm-note${blockedBy ? " blocked" : ""}`} role="status" data-testid="pro-note">
+        {note}
+      </p>
+      {turn.kind === "ban" && (
+        <p className="pro-lane-choice none" data-testid="pro-lane-none">
+          {t.pro.reason.banHasNoPosition}
+        </p>
+      )}
       {turn.kind === "pick" && (
         <div className="pro-lane-choice" role="group" aria-label={t.pro.decide.laneTitle}>
-          <span className="pro-setup-label">{t.pro.decide.laneTitle}</span>
+          <span className="pro-setup-label" title={t.pro.decide.laneTitle}>
+            {t.pro.decide.laneShort}
+          </span>
           <div className="seg">
             {POSITIONS.map((position) => {
               const holder = picks.find((pick) => pick.position === position);
@@ -638,7 +652,7 @@ function Decision({ state, ownTeam, theirTeam, message, dispatch }: { state: App
               {t.pro.decide.laneNone}
             </button>
           </div>
-          <small>{t.pro.decide.laneHint}</small>
+          <small className="visually-hidden">{t.pro.decide.laneHint}</small>
         </div>
       )}
     </section>
@@ -736,7 +750,10 @@ export function ProBoard({
   const { t } = useI18n();
   const theirTeam = view.opponent?.name ?? "";
   const [message, setMessage] = useState<string | null>(null);
-  const draft = state.pro.draft;
+  const text = useSeriesText();
+  const draft = displayDraft(state.pro);
+  const shown = { ...state, pro: { ...state.pro, draft } };
+  const reviewing = state.pro.review !== null;
   const complete = isComplete(draft);
   const blueTeam: ProTeam = draft.setup.oursSide === "blue" ? "ours" : "theirs";
   const redTeam: ProTeam = blueTeam === "ours" ? "theirs" : "ours";
@@ -745,24 +762,28 @@ export function ProBoard({
     <div className="pro-board" data-testid="pro-board" data-complete={complete} data-played={draft.actions.length}>
       <div className="pro-top">
         <ModeSwitch mode="pro" dispatch={dispatch} />
-        <Setup state={state} dispatch={dispatch} />
+        {reviewing ? <div className="review-banner panel">
+          <strong>{text.game(state.pro.review! + 1)} · {text.history}</strong>
+          <button type="button" className="secondary" data-testid="resume" onClick={() => dispatch({ type: "proReview", index: null })}>{text.resume} · {text.game(state.pro.history.length + 1)}</button>
+        </div> : <Setup key={state.pro.history.length + "-" + state.pro.format} state={state} dispatch={dispatch} />}
       </div>
-      <DraftStrip state={state} ownTeam={ownTeam} theirTeam={theirTeam} onMessage={setMessage} />
-      <NowBanner state={state} ownTeam={ownTeam} theirTeam={theirTeam} />
+      <SeriesBar pro={state.pro} dispatch={dispatch} ownTeam={ownTeam} theirTeam={theirTeam} />
+      <DraftStrip state={shown} ownTeam={ownTeam} theirTeam={theirTeam} onMessage={setMessage} />
+      <NowBanner state={shown} ownTeam={ownTeam} theirTeam={theirTeam} />
       <div className="pro-grid">
-        <TeamColumn team={blueTeam} name={teamName(blueTeam)} state={state} dispatch={dispatch} />
+        <TeamColumn team={blueTeam} name={teamName(blueTeam)} state={shown} dispatch={dispatch} />
         <section className="panel pro-center" aria-label={t.pro.decide.title}>
-          <Decision state={state} ownTeam={ownTeam} theirTeam={theirTeam} message={message} dispatch={dispatch} />
+          {!reviewing && <Decision pools={pools} state={state} ownTeam={ownTeam} theirTeam={theirTeam} message={message} dispatch={dispatch} />}
           {complete ? (
             <Results view={view} ownTeam={ownTeam} theirTeam={theirTeam} dispatch={dispatch} />
           ) : (
             <>
-              <ProChooser state={state} pools={pools} dispatch={dispatch} />
+              <ProChooser teamName={teamName} state={state} pools={pools} dispatch={dispatch} />
               {draft.actions.length > 0 && <Results view={view} ownTeam={ownTeam} theirTeam={theirTeam} dispatch={dispatch} />}
             </>
           )}
         </section>
-        <TeamColumn team={redTeam} name={teamName(redTeam)} state={state} dispatch={dispatch} />
+        <TeamColumn team={redTeam} name={teamName(redTeam)} state={shown} dispatch={dispatch} />
       </div>
     </div>
   );

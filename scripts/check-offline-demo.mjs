@@ -81,7 +81,7 @@ check(
   html.includes("disappear when you reload or close the page") && html.includes("새로고침하거나 창을 닫으면"),
 );
 const inlineImages = (html.match(/data:image\/png;base64,/g) ?? []).length;
-check("holds the champion portraits and the map as inline images (no image is loaded from a path)", inlineImages >= 40 && !/["'`(]\/?assets\/[\w.-]+\.(?:png|jpe?g|webp|svg)/.test(html), `${inlineImages} inline images`);
+check("holds the champion portraits and the map as inline images (no image is loaded from a path)", inlineImages >= 174 && !/["'`(]\/?assets\/[\w.-]+\.(?:png|jpe?g|webp|svg)/.test(html), `${inlineImages} inline images`);
 // Only id, key and the two names are taken from the Data Dragon champion lists; their blurbs, titles, resource names and stats stay out.
 check(
   "holds none of the Data Dragon champion lists' text (blurbs, titles, resource names, stats)",

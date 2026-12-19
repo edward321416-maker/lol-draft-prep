@@ -19,6 +19,7 @@ export function MomentCard({
   firstIndex,
   zoomed,
   canZoom,
+  linked,
   highlight,
   onHover,
   onPin,
@@ -34,6 +35,7 @@ export function MomentCard({
   firstIndex: number;
   zoomed: boolean;
   canZoom: boolean;
+  linked: boolean;
   highlight: string | null;
   onHover: (key: string | null) => void;
   onPin: (key: string) => void;
@@ -137,23 +139,26 @@ export function MomentCard({
               if (canZoom) onZoom();
             }}
           >
-            {zoomed ? t.focus.zoom.out : t.focus.zoom.in}
+            {zoomed ? t.focus.zoom.out : linked ? t.focus.zoom.map : t.focus.zoom.in}
           </button>
         </span>
       </div>
-      <h3 className="moment-title">
-        {sceneTitle(t, scene)}
-        {scene.engages && scene.event.type !== "gank" && <span className="tag">{t.timeline.jungleTag}</span>}
-      </h3>
+      {/* What happened, and on the same line how many players the record puts on the map: it is the count of the list below. */}
+      <div className="moment-line">
+        <h3 className="moment-title">
+          {sceneTitle(t, scene)}
+          {scene.engages && scene.event.type !== "gank" && <span className="tag">{t.timeline.jungleTag}</span>}
+        </h3>
+        <p className="moment-note">
+          {observed > 0 ? t.focus.recorded(observed) : t.focus.noneRecorded}
+          {missing.length > 0 ? ` · ${t.focus.notRecorded(missing.map((entry) => nameOf(entry.champion)).join(", "))}` : ""}
+        </p>
+      </div>
       {whyNoFirst && <p className="moment-why">{whyNoFirst}</p>}
       <div className="roster" role="group" aria-label={t.focus.roster.title} title={t.focus.roster.shapes}>
         {group(false)}
         {group(true)}
       </div>
-      <p className="moment-note">
-        {observed > 0 ? t.focus.recorded(observed) : t.focus.noneRecorded}
-        {missing.length > 0 ? ` · ${t.focus.notRecorded(missing.map((entry) => nameOf(entry.champion)).join(", "))}` : ""}
-      </p>
     </section>
   );
 }

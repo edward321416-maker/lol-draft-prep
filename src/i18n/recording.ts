@@ -1,0 +1,33 @@
+export const recordingText = {
+  ko: {
+    connect: "경기 영상 연결", manage: "영상 교체 · 해제", choose: "이 경기의 영상 선택", disconnect: "연결 해제", cancel: "취소",
+    verify: "경기와 세트를 확인해 주세요. 직접 지정한 파일을 사용하며 경기 일치를 자동 검증하지 않습니다.",
+    limits: "브라우저에서 재생할 수 있는 MP4 또는 WebM 녹화본을 선택하세요. .rofl은 영상 파일이 아닙니다.",
+    privacy: "이 탭에서만 사용합니다. 전송·저장하지 않으며 새로고침 후에는 다시 연결해야 합니다.",
+    virtual: "가상 경기", gameNumber: (n: number) => n + "세트", checking: "브라우저에서 재생 가능한지 확인 중…",
+    invalid: "영상을 열 수 없습니다. 파일 형식과 브라우저의 코덱 지원을 확인하세요.",
+    video: "경기 영상", map: "위치 지도", record: "기록 시각", file: "파일", game: "경기", manual: "직접 지정",
+    lead: "첫 개입 10초 전부터", sync: "시각 맞추기", resync: "다시 맞추기", anchor: "기준",
+    pause: "영상을 멈춘 뒤 영상에 보이는 경기 시각을 입력하세요.", clock: "경기 시각 (분:초)", edit: "중단·편집으로 어긋나면 다시 맞추세요.",
+    unknown: "먼저 영상과 경기 시각을 맞춰 주세요.", timeError: "분:초 형식으로 입력하세요. 예) 3:42",
+    outside: "해당 시각이 영상 범위 밖입니다.", short: "첫 개입 전 10초 분량이 부족합니다.",
+    inspect: "파일 확인 · 재조정", jump: "기록 시각으로", paused: "맞춤 완료 · 이동할 장면을 선택하세요.",
+    memo: "메모에는 선택한 기록 시각이 남습니다.", before: "경기 시작 전", noFirst: "첫 개입 기록 없음",
+  },
+  en: {
+    connect: "Link match video", manage: "Replace or unlink", choose: "Choose video for this game", disconnect: "Unlink video", cancel: "Cancel",
+    verify: "Check the game and game number. You assign the file yourself. The match is not automatically verified.",
+    limits: "Choose an MP4 or WebM recording your browser can play. A .rofl replay is not a video file.",
+    privacy: "Used only in this tab. No upload or storage. Reconnect after reloading.",
+    virtual: "Virtual game", gameNumber: (n: number) => "Game " + n, checking: "Checking browser playback…",
+    invalid: "Cannot open this video. Check the file format and the codecs supported by your browser.",
+    video: "Match video", map: "Position map", record: "Record", file: "File", game: "Game", manual: "Your file",
+    lead: "10s before first involvement", sync: "Sync clocks", resync: "Resync", anchor: "Anchor",
+    pause: "Pause and enter the game clock shown in the video.", clock: "Game clock (m:ss)", edit: "Resync after cuts or pauses.",
+    unknown: "Sync the clocks before jumping.", timeError: "Enter minutes and seconds, e.g. 3:42.",
+    outside: "This time falls outside the video.", short: "Less than 10 seconds of lead-in available.",
+    inspect: "Inspect file and resync", jump: "Jump to record", paused: "Synced. Select a recorded scene to jump.",
+    memo: "Memos use the selected record time.", before: "Pre-game", noFirst: "No first involvement recorded",
+  },
+};
+

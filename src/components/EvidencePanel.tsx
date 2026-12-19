@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type Ref } from "react";
 import { useChampionName, useI18n } from "../i18n";
 import type { Messages } from "../i18n/en";
 import type { JudgedMatch } from "../logic/judge";
@@ -11,17 +11,25 @@ import { LaneSetFaces } from "./Face";
 import { gameOptionLabel, sceneParticipants, sceneTitle, teamsLabel } from "./format";
 import { MatchMap } from "./MatchMap";
 import { MomentCard } from "./MomentCard";
+import { VIDEO_ENABLED } from "../demo";
+import { recordingText } from "../i18n/recording";
+import { ConnectRecording, RecordingPlayer, useRecording, type PlayerActions } from "./Recording";
 import { SceneRail } from "./SceneRail";
 import { positionsTrackedFrom } from "../logic/positions";
 
 const STEP_MS = 1250;
+/** The map and the timeline sit side by side above this width (the grid is one column from 960px down). */
+const SIDE_BY_SIDE = "(min-width: 961px)";
+/** The four observations in the short example never need a nested scroll area. */
+const SHORT_LIST = 4;
+const LIST_MARGIN_BELOW = 12;
 
 function verdictText(t: Messages, nameOf: (name: string) => string, row: JudgedMatch, lane: Lane, windowSeconds: number): string {
   const { judgement, game, opponentSide } = row;
   switch (judgement.state) {
     case "involved":
       // A kill row next to a fight is the same moment: list each second once.
-      return t.evidence.verdict.involved(nameOf(game.teams[opponentSide].champions.jungle), [
+      return (row.scope === "league" ? t.evidence.verdict.reference : t.evidence.verdict.involved)(nameOf(game.teams[opponentSide].champions.jungle), [
         ...new Set(judgement.fights.map((fight) => formatClock(fight.t))),
       ]);
     case "no_fight":
@@ -55,6 +63,7 @@ export function EvidencePanel({
   dispatch,
   headingRef,
   lead,
+  virtual,
   controls,
 }: {
   view: AppView;
@@ -63,10 +72,12 @@ export function EvidencePanel({
   headingRef: Ref<HTMLHeadingElement>;
   /** Drawn before the heading in the panel's header row: the way back to the screen this one was opened from. */
   lead?: ReactNode;
+  virtual: boolean;
   /** Drawn between the heading and the game picker: which candidate's games are shown. */
   controls?: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const text = recordingText[locale];
   const nameOf = useChampionName();
   const { rows, row, scenes, scene, missing } = view.sceneEvidence;
   const lane = view.sceneLane;
@@ -75,12 +86,25 @@ export function EvidencePanel({
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const sceneIndex = scene ? scenes.findIndex((s) => s.eventIndex === scene.eventIndex) : -1;
+  const listRef = useRef<HTMLDivElement>(null);
   const gameId = row?.game.gameId;
   const highlight = hover ?? pinned;
+  // A local file belongs to the exact evidence game, never to a slot or the current row number.
+  const identity = row ? JSON.stringify([state.opponentId, row.scope, gameId, row.game.gameNumber, row.game.teams.blue.id, row.game.teams.red.id]) : "";
+  const label = row ? [virtual ? text.virtual : null, teamsLabel(row.game, t.versus), text.gameNumber(row.game.gameNumber), row.game.patch, gameId].filter(Boolean).join(" · ") : "";
+  const library = useRecording(identity);
+  const recording = VIDEO_ENABLED ? library.recording : undefined;
+  const player = useRef<PlayerActions>(null);
+  const [mapMode, setMapMode] = useState(false);
+  const showVideo = !!recording && !mapMode;
+  function stop() {
+    setPlaying(false);
+    player.current?.pause();
+  }
 
   // Playback: step to the next scene every moment until the last one.
   useEffect(() => {
-    if (!playing || !row) return;
+    if (!playing || !row || recording) return;
     if (sceneIndex >= scenes.length - 1) {
       setPlaying(false);
       return;
@@ -89,21 +113,55 @@ export function EvidencePanel({
       dispatch({ type: "selectScene", gameId: row.game.gameId, eventIndex: scenes[sceneIndex + 1]!.eventIndex });
     }, STEP_MS);
     return () => clearTimeout(timer);
-  }, [playing, row, scenes, sceneIndex, dispatch]);
+  }, [playing, row, scenes, sceneIndex, dispatch, recording]);
 
   // Another game, lane, window or combination: stop playing, and let go of a player pointed at.
-  const resetKey = `${gameId ?? ""}|${lane}|${state.window}|${view.combo ? "combo" : "free"}`;
-  useEffect(() => {
+  const resetKey = JSON.stringify([identity, lane, state.window, view.combo, view.sceneOurs, view.sceneTheirs]);
+  useLayoutEffect(() => {
     setPlaying(false);
+    setMapMode(false);
     setPinned(null);
     setHover(null);
   }, [resetKey]);
 
-  const pick = (index: number) => {
+  // Only the long list beside the map can scroll. Keep the selected row and its focus outline
+  // in that list without moving the page or taking focus from the rail or step buttons.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || scenes.length <= SHORT_LIST) return;
+    const fit = () => {
+      if (!window.matchMedia(SIDE_BY_SIDE).matches) {
+        list.style.maxHeight = "";
+        return;
+      }
+      const open = list.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!open) return;
+      const pad = parseFloat(getComputedStyle(list).paddingTop);
+      const top = list.getBoundingClientRect().top + window.scrollY;
+      const available = Math.floor(window.innerHeight - top - LIST_MARGIN_BELOW);
+      list.style.maxHeight = `${Math.max(available, open.offsetHeight + 2 * pad)}px`;
+      const above = open.offsetTop - pad;
+      const below = open.offsetTop + open.offsetHeight + pad - list.clientHeight;
+      if (above < list.scrollTop) list.scrollTop = above;
+      else if (below > list.scrollTop) list.scrollTop = below;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const watcher = typeof ResizeObserver === "undefined" || !list.parentElement ? null : new ResizeObserver(fit);
+    if (watcher && list.parentElement) watcher.observe(list.parentElement);
+    return () => {
+      window.removeEventListener("resize", fit);
+      watcher?.disconnect();
+      list.style.maxHeight = "";
+    };
+  }, [gameId, sceneIndex, scenes.length, showVideo]);
+
+  const pick = (index: number, lead = false) => {
     const target = scenes[index];
     if (!row || !target) return;
     setPlaying(false);
     setPinned(null);
+    if (recording) player.current?.jump(target.event.t, lead);
     dispatch({ type: "selectScene", gameId: row.game.gameId, eventIndex: target.eventIndex });
   };
 
@@ -177,6 +235,11 @@ export function EvidencePanel({
               </span>
             </div>
             <h3 className="game-title">{teamsLabel(row.game, t.versus)}</h3>
+            {VIDEO_ENABLED && <ConnectRecording key={resetKey} label={label} attached={!!recording} pause={stop} assign={file => {
+              stop();
+              setMapMode(false);
+              library.assign(file);
+            }} />}
             {reference && (
               <p className="similar visually-hidden" data-testid="league-reference">
                 {t.evidence.referenceLine(teamsLabel(row.game, t.versus), row.game.patch)}
@@ -193,15 +256,26 @@ export function EvidencePanel({
             </div>
           </div>
 
-          <div className="evidence-grid">
+          <div className="evidence-grid" data-video={showVideo} data-linked={!!recording}>
             <div className="map-col">
+              {recording && <>
+                <div className="clip-tools clip-views">
+                  <button type="button" className="chip" data-testid="view-video" aria-pressed={showVideo} onClick={() => setMapMode(false)}>{text.video}</button>
+                  <button type="button" className="chip" data-testid="view-map" aria-pressed={mapMode} onClick={() => { stop(); setMapMode(true); }}>{text.map}</button>
+                  <button type="button" hidden={mapMode} className="secondary lead-in" data-testid="lead-in" disabled={firstIndex < 0} onClick={() => pick(firstIndex, true)}>
+                    {firstIndex < 0 ? text.noFirst : text.lead}
+                  </button>
+                  <span>{text.manual}</span>
+                </div>
+                <RecordingPlayer key={resetKey} recording={recording} sceneTime={scene?.event.t} label={label} controls={player} mapMode={mapMode} />
+              </>}
               <MatchMap game={row.game} scene={scene} opponentSide={row.opponentSide} lane={lane} trackedFrom={trackedFrom} zoomed={zoomed} highlight={highlight} />
               {scenes.length > 0 && scene && axis && (
                 <div className="playback">
                   <div className="rail-controls">
-                    <button type="button" className="play" title={t.focus.byScene} onClick={togglePlay}>
+                    {!recording && <button type="button" className="play" title={t.focus.byScene} onClick={togglePlay}>
                       {playing ? t.playback.pause : t.playback.play}
-                    </button>
+                    </button>}
                     <button
                       type="button"
                       data-testid="prev-observation"
@@ -226,7 +300,7 @@ export function EvidencePanel({
                     >
                       {t.focus.nav.nextShort} ›
                     </button>
-                    <output>{t.playback.position(formatClock(scene.event.t), sceneIndex + 1, scenes.length)}</output>
+                    <output>{recording && text.record + " · "}{t.playback.position(formatClock(scene.event.t), sceneIndex + 1, scenes.length)}</output>
                   </div>
                   <SceneRail
                     scenes={scenes}
@@ -244,6 +318,7 @@ export function EvidencePanel({
               )}
             </div>
             <div className={`timeline ${reference ? "reference" : "own"}`} data-scope={row.scope}>
+              {recording && scene && <p className="fixed-record" data-testid="fixed-record">{text.record} {formatClock(scene.event.t)} · {text.memo}</p>}
               {scene && (
                 <MomentCard
                   row={row}
@@ -251,12 +326,16 @@ export function EvidencePanel({
                   entries={entries}
                   first={first}
                   firstIndex={firstIndex}
-                  zoomed={zoomed}
+                  zoomed={!showVideo && zoomed}
+                  linked={!!recording}
                   canZoom={canZoom}
                   highlight={highlight}
                   onHover={setHover}
                   onPin={(key) => setPinned((current) => (current === key ? null : key))}
-                  onZoom={() => setZoomed((value) => !value)}
+                  onZoom={() => {
+                    if (recording) { stop(); setMapMode(true); }
+                    setZoomed(value => showVideo || !value);
+                  }}
                   onFirst={() => pick(firstIndex)}
                 />
               )}
@@ -277,7 +356,7 @@ export function EvidencePanel({
               {scenes.length === 0 ? (
                 <p className="facts">{t.timeline.empty}</p>
               ) : (
-                <div className="event-list" role="group" aria-label={t.timeline.group}>
+                <div className="event-list" role="group" aria-label={t.timeline.group} ref={listRef}>
                   {scenes.map((entry, index) => {
                     const names = sceneParticipants(t, row.game, row.opponentSide, entry, nameOf);
                     const current = scene?.eventIndex === entry.eventIndex;

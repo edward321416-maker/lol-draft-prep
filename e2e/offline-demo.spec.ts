@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { prepareBoard, walkDemo } from "./support";
+import { practiceFirstScreen, prepareBoard, seenProblems, walkDemo } from "./support";
 
 // Opens the offline demo (one HTML file, built by scripts/build-demo.mjs) straight from the disk, with every network
 // request blocked and recorded, and walks the coach's main flow in it. Run through `npm run demo:verify`, which sets:
@@ -190,3 +190,54 @@ test("the offline demo runs from file:// with no network, keeps its own storage,
     }
   }
 });
+
+// Exercise the file with a real scrollbar gutter, which can make a filter or button wrap on Windows.
+test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
+
+for (const locale of ["ko", "en"] as const) {
+  test(`the offline demo shows the scene example and all 20 practice turns whole on a 1280x720 first screen, ${locale}`, async ({ page }) => {
+    expect(demoFile, "DEMO_FILE names the demo to open").toBeTruthy();
+    const url = pathToFileURL(path.resolve(demoFile!)).href;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key!, value!), [demoLocaleKey, locale]);
+    await page.goto(url);
+    await page.locator(".lane-column").first().waitFor();
+    const whole = async (label: string, target: ReturnType<typeof page.locator>) => expect(await seenProblems(target), `${locale}: ${label}`).toEqual([]);
+
+    // The scene: board -> free review -> Lulu -> open the scene -> first involvement -> next observation.
+    await page.locator('.screen-nav [data-screen="board"]').click();
+    await expect(page.getByTestId("mode-free")).toHaveAttribute("aria-pressed", "true");
+    await page.locator('.tile[data-champion="Lulu"]').click();
+    await page.getByTestId("open-scene").click();
+    await page.getByTestId("moment").waitFor();
+    await page.getByTestId("go-first").click();
+    await page.getByTestId("next-observation").click();
+    await expect(page.locator(".map-clock")).toHaveText("4:18");
+    for (const [label, target] of [
+      ["the map", page.locator(".map")],
+      ["the step buttons", page.locator(".rail-controls")],
+      ["the note under the rail", page.getByTestId("rail-note")],
+      ["the moment card", page.getByTestId("moment")],
+    ] as const) await whole(label, target);
+    for (const stop of await page.locator(".rail-stops .stop").all()) await whole("a time under the rail", stop);
+    const rows = page.locator(".event");
+    await expect(rows).toHaveCount(4);
+    for (let index = 0; index < 4; index += 1) await whole(`row ${index + 1} of the list`, rows.nth(index));
+
+    if (process.env.FEARLESS_SHOTS) {
+      await page.screenshot({ path: path.join(process.env.FEARLESS_SHOTS, locale + "-map-last-1280.png") });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+        await page.screenshot({ path: path.join(process.env.FEARLESS_SHOTS, locale + "-map-last-" + width + ".png"), fullPage: width === 390 });
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    // Red, first pick, with no scroll resets between turns.
+    await page.locator('.screen-nav .tab[data-screen="board"]').click();
+    await page.getByTestId("mode-pro").click();
+    await page.getByTestId("pro-board").waitFor();
+    await page.getByTestId("side-red").click();
+    await page.getByTestId("order-first").click();
+    await practiceFirstScreen(page);
+  });
+}

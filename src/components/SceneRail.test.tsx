@@ -43,7 +43,7 @@ describe("the rail under the map", () => {
 
   it("says which stretch it draws and that the gaps are to scale", () => {
     const html = render(0);
-    expect(html).toContain("Only the stretch with scenes is drawn: 2:45–4:30 of 10:00. The gaps are to scale.");
+    expect(html).toContain("Only 2:45–4:30 of 10:00 is drawn. The gaps are to scale.");
     expect(html).toContain('type="range"');
     expect(html).toContain(`min="${axis.start}"`);
     expect(html).toContain(`max="${axis.end}"`);

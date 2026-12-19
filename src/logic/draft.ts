@@ -4,7 +4,7 @@ import { LANE_POSITIONS, POSITIONS, type Lane, type Position } from "../model/ga
  * One set of a mock draft: our five picks and five bans, the opponent's five bans, and the slot under review.
  * The opponent's picks are not stored here: they are the opponent's usual picks the lane comparison already uses as its
  * baseline, so the board and the comparison never disagree about who they play. Nothing here is saved anywhere;
- * it lives in the screen's memory like the rest of the app's state. Several sets of a series (fearless draft) are a later step.
+ * it lives in the screen's memory like the rest of the app's state. Series practice has its own history in state/pro.ts.
  */
 export const MAX_BANS = 5;
 

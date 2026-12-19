@@ -38,7 +38,7 @@ import {
   type Position,
   type WindowSeconds,
 } from "../model/game-record.ts";
-import { createProState, reducePro, type ProAction, type ProState } from "./pro.ts";
+import { createProState, displayDraft, reducePro, type ProAction, type ProState } from "./pro.ts";
 
 export interface LaneState extends LaneCandidates {
   /** Which candidate the lane summary and the evidence follow. */
@@ -64,6 +64,7 @@ export type BoardMode = "free" | "pro";
  * one lane. While it is set, the scene shows the games with exactly this matchup, not the opponent's usual pick.
  */
 export interface SceneCombo {
+  game?: number;
   lane: Lane;
   ours: LaneSet;
   theirs: LaneSet;
@@ -87,6 +88,7 @@ export interface AppState {
   boardMode: BoardMode;
   /** The pro-order practice: starts empty and never takes over what the free review holds. */
   pro: ProState;
+  otherPractices: ReadonlyMap<string, ProState>;
   /** Set while the match scene shows a practice combination instead of the free review's candidate. */
   sceneCombo: SceneCombo | null;
 }
@@ -203,6 +205,7 @@ export function createInitialState(games: readonly GameRecord[]): AppState {
     evidence: NO_EVIDENCE,
     boardMode: "free",
     pro: createProState(),
+    otherPractices: new Map(),
     sceneCombo: null,
   };
 }
@@ -288,6 +291,15 @@ function withSlot(games: readonly GameRecord[], state: AppState, position: Posit
   return alignHold(games, moved);
 }
 
+function practiceFor(state: AppState, opponentId: string) {
+  if (opponentId === state.opponentId) return {};
+  const otherPractices = new Map(state.otherPractices);
+  otherPractices.set(state.opponentId, state.pro);
+  const pro = otherPractices.get(opponentId) ?? createProState();
+  otherPractices.delete(opponentId);
+  return { pro, otherPractices };
+}
+
 export function createReducer(games: readonly GameRecord[]) {
   return function reduce(state: AppState, action: Action): AppState {
     switch (action.type) {
@@ -346,6 +358,8 @@ export function createReducer(games: readonly GameRecord[]) {
       case "setOpponent":
         return {
           ...state,
+          ...practiceFor(state, action.opponentId),
+          sceneCombo: null,
           opponentId: action.opponentId,
           lanes: suggestAll(games, action.opponentId, state.range),
           evidence: NO_EVIDENCE,
@@ -454,6 +468,7 @@ export function createReducer(games: readonly GameRecord[]) {
           sceneFrom: state.screen === "scene" ? state.sceneFrom : state.screen,
           // The picks and bans on the board are not part of a memo and stay as they are; only the slot follows its lane.
           draft: { ...state.draft, slot: slotForLane(memo.lane, restoredLane.fixed) },
+          ...practiceFor(state, memo.opponent.id),
           opponentId: memo.opponent.id,
           range: memo.range,
           // Memos from before the window choice were all made on the first 8 minutes.
@@ -469,14 +484,14 @@ export function createReducer(games: readonly GameRecord[]) {
         return action.mode === state.boardMode ? state : { ...state, boardMode: action.mode };
 
       case "openComboScene": {
-        const combo = laneOfDraft(state.pro.draft, action.lane);
+        const combo = laneOfDraft(displayDraft(state.pro), action.lane);
         // Only a full lane on both teams is matched: anything less would be someone else's matchup shown as this one.
         if (combo.missing.length > 0) return state;
         return {
           ...state,
           screen: "scene",
           sceneFrom: state.screen === "scene" ? state.sceneFrom : state.screen,
-          sceneCombo: { lane: action.lane, ours: combo.ours, theirs: combo.theirs },
+          sceneCombo: { ...(state.pro.format > 1 && { game: (state.pro.review ?? state.pro.history.length) + 1 }), lane: action.lane, ours: combo.ours, theirs: combo.theirs },
           evidence: NO_EVIDENCE,
         };
       }
@@ -484,6 +499,9 @@ export function createReducer(games: readonly GameRecord[]) {
       case "closeCombo":
         return state.sceneCombo ? { ...state, sceneCombo: null, evidence: NO_EVIDENCE } : state;
 
+      case "proSeries":
+      case "proNext":
+      case "proReview":
       case "proSetup":
       case "proFilter":
       case "proPreview":
@@ -493,7 +511,11 @@ export function createReducer(games: readonly GameRecord[]) {
       case "proAssign":
       case "proReset": {
         const pro = reducePro(state.pro, action);
-        return pro === state.pro ? state : { ...state, pro };
+        if (pro === state.pro) return state;
+        if (state.sceneCombo && displayDraft(pro) !== displayDraft(state.pro)) {
+          return { ...state, pro, sceneCombo: null, evidence: NO_EVIDENCE };
+        }
+        return { ...state, pro };
       }
     }
   };

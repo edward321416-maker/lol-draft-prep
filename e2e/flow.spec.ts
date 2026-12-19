@@ -111,7 +111,7 @@ test("lane compare opens first with portraits, both candidates per lane, 8/10 mi
 });
 
 test("a champion whose portrait fails to load keeps its name, role and text", async ({ page }) => {
-  // All 39 champions have a portrait now; refuse Hecarim's file the way a broken link would, and the face falls back to text.
+  // Refuse Hecarim's portrait the way a broken link would, and the face falls back to text.
   await page.route("**/assets/Hecarim-*.png", (route) => route.abort());
   await page.goto("/");
   await openBoard(page, "bot");

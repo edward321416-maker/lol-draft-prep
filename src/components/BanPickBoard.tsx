@@ -209,7 +209,7 @@ export function BanPickBoard({
   if (state.boardMode === "pro") {
     return (
       <div className="board" data-testid="board" data-mode="pro">
-        <ProBoard view={view} state={state} pools={pools} ownTeam={ownTeam} dispatch={dispatch} />
+        <ProBoard key={state.opponentId} view={view} state={state} pools={pools} ownTeam={ownTeam} dispatch={dispatch} />
       </div>
     );
   }

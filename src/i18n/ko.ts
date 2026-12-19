@@ -205,7 +205,7 @@ export const ko: Messages = {
     phase: { ban1: "1차 밴", pick1: "1차 픽", ban2: "2차 밴", pick2: "2차 픽" },
     strip: {
       title: "밴픽 순서",
-      note: "20번: 1차 밴, 1차 픽, 2차 밴, 2차 픽. 팀마다 5밴·5픽이에요. 밑줄로 이어진 칸은 한 팀이 연속으로 두 번 행동하는 차례예요.",
+      note: "20번, 팀마다 5밴·5픽이에요. 밑줄로 이어진 칸은 한 팀이 연속으로 두 번 행동하는 차례예요.",
       rowLabel: (team, side, order) => `${team} · ${side} · ${order}`,
       cell: (turn, phase, team, kind, state) => `${turn}/20번째, ${phase}, ${team} ${kind}: ${state}`,
       kindBan: "밴",
@@ -253,6 +253,7 @@ export const ko: Messages = {
       confirmIdle: "확정",
       previewNote: "미리 봐도 행동은 넣어지지 않아요. 확정을 눌러야 넣어져요.",
       laneTitle: "이 픽의 라인",
+      laneShort: "라인",
       laneHint: "정하지 않아도 돼요. 라인은 팀 패널에서 나중에 정할 수도 있어요.",
       laneNone: "나중에 정하기",
       undo: "되돌리기",
@@ -345,6 +346,7 @@ export const ko: Messages = {
     },
     zoom: {
       in: "이 장면 확대",
+      map: "지도 확대",
       out: "전체 지도",
       state: (n) => `이 장면을 ${n}배로 보고 있어요`,
       hidden: (n) => `기록된 선수 ${n}명이 확대 화면 밖에 있어요. 지도 옆 목록에 있어요.`,
@@ -353,7 +355,7 @@ export const ko: Messages = {
     rail: {
       label: "장면 시각",
       axis: (from, to) => `게임 시각 ${from}–${to}`,
-      partial: (from, to, whole) => `장면이 있는 구간만 그렸어요: ${whole} 중 ${from}–${to}. 간격은 실제 시간에 비례해요.`,
+      partial: (from, to, whole) => `${whole} 중 ${from}–${to}만 그렸어요 · 간격은 실제 시간에 비례해요`,
       first: "첫 개입",
       gap: (until) => `0:00–${until} · 움직임 추적 없음`,
     },
@@ -463,6 +465,7 @@ export const ko: Messages = {
     referenceNote: "다른 팀의 경기예요. 상대의 집계는 0세트로 유지돼요.",
     gameFacts: (blue, red, game, patch, league) => `${blue}(블루) vs ${red}(레드) · ${game}세트 · 패치\u00a0${patch} · ${league}`,
     verdict: {
+      reference: (champion, clocks) => `참고 경기 · 정글러(${champion}) 관여 시각\u00a0${clocks.join(",\u00a0")}`,
       involved: (champion, clocks) => `상대 정글러(${champion})가 ${[...clocks.slice(0, -2), clocks.slice(-2).join(",\u00a0")].join(", ")}에 라인에 오거나 교전했어요.`,
       noFight: (window) => `초반 ${window} 동안 이 라인에서 정글러의 방문이나 교전이 기록되지 않았어요.`,
       coverage: (until) => `초반 기록이 ${until}까지만 있어서, 교전이 없다고 판단할 수 없어요.`,

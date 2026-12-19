@@ -1,4 +1,4 @@
-import { CHAMPIONS, matchesQuery } from "../champions/catalog.ts";
+import { CHAMPIONS, findChampion, matchesQuery } from "../champions/catalog.ts";
 import {
   DEFAULT_PRO_SETUP,
   applyAction,
@@ -7,6 +7,9 @@ import {
   changeSide,
   createProDraft,
   nextTurn,
+  isComplete,
+  bansOf,
+  type ProTeam,
   picksOf,
   refusalFor,
   teamOfTurn,
@@ -33,7 +36,13 @@ export interface ProFilter {
   showExcluded: boolean;
 }
 
+export type SeriesLength = 1 | 3 | 5;
+
 export interface ProState {
+  format: SeriesLength;
+  /** Only completed, explicitly advanced games. The live draft stays intact while reading history. */
+  history: readonly ProDraft[];
+  review: number | null;
   draft: ProDraft;
   filter: ProFilter;
   /** The champion previewed for the turn to play; nothing is played until it is confirmed. */
@@ -45,10 +54,38 @@ export interface ProState {
 export const DEFAULT_PRO_FILTER: ProFilter = { query: "", position: "all", showExcluded: false };
 
 export function createProState(setup: ProSetup = DEFAULT_PRO_SETUP): ProState {
-  return { draft: createProDraft(setup), filter: { ...DEFAULT_PRO_FILTER }, preview: null, previewPosition: null };
+  return { format: 1, history: [], review: null, draft: createProDraft(setup), filter: { ...DEFAULT_PRO_FILTER }, preview: null, previewPosition: null };
+}
+
+export function displayDraft(pro: ProState): ProDraft {
+  return pro.review === null ? pro.draft : pro.history[pro.review]!;
+}
+
+export interface LockedPick { game: number; team: ProTeam }
+
+export function lockedPicks(pro: ProState) {
+  const locks = new Map<string, LockedPick>();
+  // When reviewing game N, show the pool as it stood in that game.
+  for (const [index, game] of pro.history.slice(0, pro.review ?? pro.history.length).entries()) {
+    for (const team of ["ours", "theirs"] as const) {
+      for (const pick of picksOf(game, team)) locks.set(pick.champion, { game: index + 1, team });
+    }
+  }
+  return locks;
+}
+
+export function practiceCounts(pro: ProState) {
+  const draft = displayDraft(pro);
+  const excluded = lockedPicks(pro).size;
+  const bans = bansOf(draft, "ours").length + bansOf(draft, "theirs").length;
+  const picks = draft.actions.length - bans;
+  return { excluded, bans, picks, remaining: CHAMPIONS.length - excluded - bans - picks };
 }
 
 export type ProAction =
+  | { type: "proSeries"; format: SeriesLength; confirmed?: boolean }
+  | { type: "proNext" }
+  | { type: "proReview"; index: number | null }
   | { type: "proSetup"; oursSide?: Side; oursOrder?: FirstSecond; confirmRestart?: boolean }
   | { type: "proFilter"; filter: Partial<ProFilter> }
   | { type: "proPreview"; champion: string | null }
@@ -68,13 +105,25 @@ function defaultPosition(pro: ProState): Position | null {
 }
 
 export function reducePro(pro: ProState, action: ProAction): ProState {
+  if (action.type === "proReview") {
+    if (action.index !== null && !pro.history[action.index]) return pro;
+    return { ...pro, review: action.index };
+  }
+  if (pro.review !== null) return pro;
   switch (action.type) {
+    case "proSeries":
+      if (!action.confirmed && (pro.history.length || pro.draft.actions.length || pro.preview)) return pro;
+      return { ...createProState(pro.draft.setup), format: action.format };
+    case "proNext":
+      if (!isComplete(pro.draft) || pro.history.length + 1 >= pro.format) return pro;
+      return { ...createProState(pro.draft.setup), format: pro.format, history: [...pro.history, pro.draft] };
+
     case "proSetup": {
       let draft = pro.draft;
       if (action.oursSide) draft = changeSide(draft, action.oursSide);
       if (action.oursOrder && action.oursOrder !== draft.setup.oursOrder) {
         // Who acts in every turn follows from it: with turns already played it is only changed when the coach agreed to start over.
-        if (draft.actions.length > 0 && !action.confirmRestart) return pro;
+        if ((draft.actions.length > 0 || pro.preview) && !action.confirmRestart) return pro;
         draft = changeOrder(draft, action.oursOrder);
         return { ...pro, draft, preview: null, previewPosition: null };
       }
@@ -92,15 +141,16 @@ export function reducePro(pro: ProState, action: ProAction): ProState {
 
     case "proPreview": {
       if (action.champion === null) return { ...pro, preview: null, previewPosition: null };
-      if (refusalFor(pro.draft, action.champion)) return pro;
-      return { ...pro, preview: action.champion, previewPosition: defaultPosition(pro) };
+      const champion = findChampion(action.champion)?.en;
+      if (!champion || lockedPicks(pro).has(champion) || refusalFor(pro.draft, champion)) return pro;
+      return { ...pro, preview: champion, previewPosition: defaultPosition(pro) };
     }
 
     case "proPosition":
       return { ...pro, previewPosition: action.position };
 
     case "proConfirm": {
-      if (pro.preview === null) return pro;
+      if (!pro.preview || findChampion(pro.preview)?.en !== pro.preview || lockedPicks(pro).has(pro.preview)) return pro;
       const turn = nextTurn(pro.draft);
       if (!turn) return pro;
       const result = applyAction(pro.draft, pro.preview, turn.kind === "pick" ? pro.previewPosition : null, turn.index);
@@ -119,7 +169,7 @@ export function reducePro(pro: ProState, action: ProAction): ProState {
     }
 
     case "proReset":
-      return { ...createProState(pro.draft.setup), filter: { ...pro.filter, query: "" } };
+      return { ...createProState(pro.draft.setup), format: pro.format, history: pro.history, filter: { ...pro.filter, query: "" } };
   }
 }
 
@@ -128,6 +178,7 @@ export type ProTileStatus = "available" | "previewing" | "ourBan" | "theirBan" |
 export interface ProTile {
   champion: string;
   status: ProTileStatus;
+  lock?: LockedPick;
   /** Where the champion was used, when it was. */
   use: ProUse | null;
   /** Why it cannot be chosen now; null when it can. */
@@ -143,13 +194,14 @@ export const positionsOfChampion = (pools: Record<Position, string[]>, champion:
   POSITIONS.filter((position) => pools[position].includes(champion));
 
 /**
- * The champions the practice chooser lists: all of the catalog (the 39 of the demo), filtered by what was typed and,
+ * The champions the practice chooser lists: the full Data Dragon catalog, filtered by what was typed and,
  * when asked, by the position they are played in. A filter narrows the list; it never decides who may be picked where.
- * What cannot be chosen (used before, or the draft is over) is listed only when asked for, with its reason.
+ * What cannot be chosen (used before, or the draft is over) is listed on search or request, with its reason.
  */
 export function proTiles(pro: ProState, pools: Record<Position, string[]>): ProTile[] {
   const { draft, filter, preview } = pro;
   const tiles: ProTile[] = [];
+  const locks = lockedPicks(pro);
   for (const { en: champion } of CHAMPIONS) {
     if (!matchesQuery(champion, filter.query)) continue;
     const positions = positionsOfChampion(pools, champion);
@@ -160,7 +212,8 @@ export function proTiles(pro: ProState, pools: Record<Position, string[]>): ProT
     if (refusal?.kind === "complete") status = "complete";
     else if (use) status = use.kind === "ban" ? (use.team === "ours" ? "ourBan" : "theirBan") : use.team === "ours" ? "ourPick" : "theirPick";
     else if (preview === champion) status = "previewing";
-    tiles.push({ champion, status, use, refusal, selectable: refusal === null && preview !== champion, positions, flex: positions.length > 1 });
+    const lock = locks.get(champion);
+    tiles.push({ champion, status, use, refusal, lock, selectable: !lock && refusal === null && preview !== champion, positions, flex: positions.length > 1 });
   }
-  return filter.showExcluded ? tiles : tiles.filter((tile) => tile.refusal === null);
+  return filter.showExcluded || filter.query.trim() ? tiles : tiles.filter((tile) => !tile.lock && tile.refusal === null);
 }

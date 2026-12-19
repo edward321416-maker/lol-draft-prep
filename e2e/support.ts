@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 /** Something a test can look for elements in: the page itself, or the frame the demo runs in. */
 export type Scope = Page | FrameLocator;
@@ -158,7 +158,8 @@ export async function openPro(page: Page, locale: "en" | "ko", setup: { side?: "
 /** Plays one turn through the screen: preview the champion, give a pick its lane, confirm. */
 export async function playProTurn(page: Page, champion: string, lane: ProPlan["ours"][number][1] | "skip" = "skip") {
   const before = Number(await page.getByTestId("pro-board").getAttribute("data-played"));
-  await page.locator(`.pro-chooser .tile[data-champion="${champion}"]`).click();
+  const wanted = page.locator(`.pro-chooser .tile[data-champion="${champion}"]`);
+  if ((await wanted.getAttribute("data-status")) !== "previewing") await wanted.click();
   if (lane !== "skip") await page.locator(`.pro-lane-choice [data-position="${lane ?? "none"}"]`).click();
   await page.getByTestId("pro-confirm").click();
   await expect(page.getByTestId("pro-board")).toHaveAttribute("data-played", String(before + 1));
@@ -235,4 +236,118 @@ export async function measureText(page: Page): Promise<TextRun[]> {
     }
     return found;
   });
+}
+
+/**
+ * What is wrong with how `locator` sits on the screen right now, as a person who has not scrolled would see it; an empty list
+ * means the whole element is seen. It is not enough that the box lies inside the window: every ancestor that clips its content
+ * (overflow hidden, clip, auto or scroll) must hold the whole box too, and at the corners and the middle of the box the element
+ * itself, not something drawn over it, must be the thing on top. Nothing is scrolled to make it pass; a scrolled page or a
+ * scrolled ancestor is reported, because the first screen is the screen before any scrolling; `innerScroll` lets a box that scrolls
+ * inside itself (the list of scenes) be scrolled, still requiring the element to lie whole inside what that box shows.
+ */
+export async function seenProblems(locator: Locator, options: { innerScroll?: boolean; practiceRowTop?: number } = {}): Promise<string[]> {
+  return locator.evaluate((root, options) => {
+    const inspect = (element: Element) => {
+      const problems: string[] = [];
+      const tolerance = 0.5;
+      const describe = (node: Element | null) => (node ? `${node.tagName.toLowerCase()}${node.className && typeof node.className === "string" ? "." + node.className.trim().split(/\s+/).join(".") : ""}` : "nothing");
+      const box = element.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const height = document.documentElement.clientHeight;
+      if (box.width === 0 || box.height === 0) problems.push("it has no size");
+      if (box.top < 0 || box.left < 0 || box.right > width || box.bottom > height) {
+        problems.push(`outside the window: ${box.left.toFixed(1)},${box.top.toFixed(1)} to ${box.right.toFixed(1)},${box.bottom.toFixed(1)} in ${width}x${height}`);
+      }
+      if (window.scrollY !== 0 || window.scrollX !== 0) problems.push(`the page is scrolled to ${window.scrollX},${window.scrollY}`);
+      for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const outer = node.getBoundingClientRect();
+        const inner = { left: outer.left + node.clientLeft, top: outer.top + node.clientTop, right: outer.left + node.clientLeft + node.clientWidth, bottom: outer.top + node.clientTop + node.clientHeight };
+        if (box.left < inner.left - tolerance || box.top < inner.top - tolerance || box.right > inner.right + tolerance || box.bottom > inner.bottom + tolerance) {
+          problems.push(`cut by ${describe(node)}: its box ends at ${inner.bottom.toFixed(1)}, this one at ${box.bottom.toFixed(1)}`);
+        }
+        if (!(options.innerScroll && node.classList.contains("event-list")) && (node.scrollTop !== 0 || node.scrollLeft !== 0)) problems.push(`${describe(node)} is scrolled`);
+      }
+      const inset = Math.max(1, Math.min(6, box.width / 4, box.height / 4));
+      const points: [number, number][] = [
+        [box.left + inset, box.top + inset],
+        [box.right - inset, box.top + inset],
+        [box.left + inset, box.bottom - inset],
+        [box.right - inset, box.bottom - inset],
+        [(box.left + box.right) / 2, (box.top + box.bottom) / 2],
+      ];
+      for (const [x, y] of points) {
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+          problems.push(`no point to look at: ${x.toFixed(0)},${y.toFixed(0)} is off the screen`);
+          continue;
+        }
+        const top = document.elementFromPoint(x, y);
+        if (!top || !element.contains(top)) problems.push(`covered at ${x.toFixed(0)},${y.toFixed(0)} by ${describe(top)}`);
+      }
+      return problems;
+    };
+    if (options.practiceRowTop === undefined) return inspect(root);
+
+    // Measure the controls and the entire first row in one layout, before any click can scroll them into view.
+    const issues: string[] = [];
+    const check = (parent: Element, selector: string) => {
+      const item = parent.querySelector(selector);
+      if (!item) issues.push(`Missing ${selector}`);
+      else issues.push(...inspect(item).map((problem) => `${selector}: ${problem}`));
+    };
+    for (const selector of [
+      ".pro-now", ".now-turn", ".now-act", ".strip-cell[data-state=current]", ".pro-preview",
+      "[data-testid=pro-confirm]", "[data-testid=pro-undo]", "[data-testid=pro-note]",
+      "#chooser-search", ".pro-chooser .tabs", ".pro-lane-choice",
+      root.querySelector(".pro-now[data-kind=pick]") ? ".pro-lane-choice .seg" : "[data-testid=pro-lane-none]",
+    ]) check(root, selector);
+    const tiles = Array.from(root.querySelectorAll(".pro-chooser .tile"));
+    const top = tiles[0]?.getBoundingClientRect().top;
+    if (top === undefined) return [...issues, "no champions"];
+    if (Math.abs(top - options.practiceRowTop) > 1) issues.push(`First row moved from ${options.practiceRowTop} to ${top}`);
+    const row = tiles.filter((tile) => Math.abs(tile.getBoundingClientRect().top - top) < 2);
+    if (row.length < 3) issues.push("Fewer than three champions in the first row");
+    for (const tile of row) {
+      issues.push(...inspect(tile).map((problem) => `${tile.getAttribute("data-champion")}: ${problem}`));
+      check(tile, ".face");
+      check(tile, ".tile-name");
+    }
+    return issues;
+  }, options);
+}
+
+/** Play from an empty practice board. Check all 20 turns, both before selection and with the full catalog and preview. */
+export async function practiceFirstScreen(page: Page) {
+  const board = page.getByTestId("pro-board");
+  const search = board.getByRole("searchbox");
+  const confirm = board.getByTestId("pro-confirm");
+  const cursor = newCursor();
+  const practiceRowTop = await board.locator(".tile").first().evaluate((tile) => tile.getBoundingClientRect().top);
+  const check = async (stage: string) => expect(await seenProblems(board, { practiceRowTop }), stage).toEqual([]);
+  await page.evaluate(() => {
+    window.addEventListener("scroll", () => { document.body.dataset.pageScrolled = "true"; }, { once: true });
+  });
+  for (let turn = 1; turn <= 20; turn++) {
+    const now = board.getByTestId("pro-now");
+    const team = (await now.getAttribute("data-team")) as "ours" | "theirs";
+    const pick = (await now.getAttribute("data-kind")) === "pick";
+    const [champion, lane] = pick ? PRO_PLAN[team][cursor[team]++]! : [PRO_PLAN.bans[cursor.ban++]!, null];
+    await check(`Turn ${turn} before preview`);
+    await expect(confirm).toHaveAttribute("aria-disabled", "true");
+    const tile = board.locator(`.tile[data-champion="${champion}"]`);
+    await search.fill((await tile.locator(".tile-name").innerText()).trim());
+    expect(await seenProblems(tile), `Turn ${turn} search result`).toEqual([]);
+    await tile.click();
+    if (pick) await board.locator(`.pro-lane-choice [data-position="${lane ?? "none"}"]`).click();
+    await search.fill("");
+    await expect(board).toHaveAttribute("data-played", String(turn - 1));
+    await expect(board.getByTestId("pro-preview")).toHaveAttribute("data-empty", "false");
+    await check(`Turn ${turn} preview of ${champion}`);
+    await confirm.click();
+    await expect(board).toHaveAttribute("data-played", String(turn));
+    expect(await page.evaluate(() => window.scrollY || document.body.dataset.pageScrolled || 0), `Turn ${turn} scrolled the page`).toBe(0);
+  }
+  await expect(board).toHaveAttribute("data-complete", "true");
 }

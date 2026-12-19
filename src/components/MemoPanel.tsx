@@ -1,4 +1,5 @@
 import { useState, type Dispatch } from "react";
+import { VIDEO_ENABLED } from "../demo";
 import type { SourceKind } from "../data/source";
 import { useChampionName, useI18n } from "../i18n";
 import { formatClock } from "../logic/scenes";
@@ -36,7 +37,12 @@ export function MemoPanel({
 }) {
   const { t, locale } = useI18n();
   const nameOf = useChampionName();
-  const [text, setText] = useState("");
+  // Keep unsubmitted text with its exact matchup and game while switching recordings.
+  const { row, scene } = view.sceneEvidence;
+  const key = VIDEO_ENABLED ? JSON.stringify([state.opponentId, view.sceneLane, view.sceneOurs, view.sceneTheirs, row?.scope, row?.game.gameId, view.combo?.game]) : "draft";
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const text = notes[key] ?? "";
+  const setText = (value: string) => setNotes(previous => ({ ...previous, [key]: value }));
   const [message, setMessage] = useState("");
   // Browser storage that is blocked from the start, or that refuses a write: memos then live in this screen's memory only.
   const [storageOpen] = useState(() => storage.available());
@@ -44,7 +50,6 @@ export function MemoPanel({
   const memoryOnly = !storageOpen || writeFailed;
   // The memo belongs to what the scene shows: the free review's candidate, or the practice combination.
   const lane = view.sceneLane;
-  const { row, scene } = view.sceneEvidence;
   const visible = memos.filter((memo) => memo.sourceKind === sourceKind);
 
   const attached =

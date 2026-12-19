@@ -210,7 +210,7 @@ export const en = {
     phase: { ban1: "Bans 1", pick1: "Picks 1", ban2: "Bans 2", pick2: "Picks 2" },
     strip: {
       title: "Draft order",
-      note: "20 turns: bans 1, picks 1, bans 2, picks 2. Each team bans five and picks five. Cells joined by an underline are one team acting twice in a row.",
+      note: "20 turns, five bans and five picks each. Joined cells: one team acting twice in a row.",
       rowLabel: (team: string, side: string, order: string) => `${team} · ${side} · ${order}`,
       cell: (turn: number, phase: string, team: string, kind: string, state: string) => `Turn ${turn} of 20, ${phase}, ${team} ${kind}: ${state}`,
       kindBan: "ban",
@@ -254,10 +254,11 @@ export const en = {
       title: "This turn",
       confirmBan: (team: string, name: string) => `Confirm: ${team} bans ${name}`,
       confirmPick: (team: string, name: string) => `Confirm: ${team} picks ${name}`,
-      noPreview: "Choose a champion to preview",
+      noPreview: "Select to preview",
       confirmIdle: "Confirm",
       previewNote: "Previewing does not play the turn. Only the confirm button does.",
       laneTitle: "Lane for this pick",
+      laneShort: "Lane",
       laneHint: "Optional: lanes can also be set later in the team panel.",
       laneNone: "Decide later",
       undo: "Undo",
@@ -350,6 +351,7 @@ export const en = {
     },
     zoom: {
       in: "Zoom in on this moment",
+      map: "Zoom map",
       out: "Whole map",
       state: (n: number) => `Zoomed ${n}× on this moment`,
       hidden: (n: number) => `${n} recorded players are outside the zoomed view; they are listed beside the map.`,
@@ -358,7 +360,7 @@ export const en = {
     rail: {
       label: "Scene times",
       axis: (from: string, to: string) => `Game clock ${from}–${to}`,
-      partial: (from: string, to: string, whole: string) => `Only the stretch with scenes is drawn: ${from}–${to} of ${whole}. The gaps are to scale.`,
+      partial: (from: string, to: string, whole: string) => `Only ${from}–${to} of ${whole} is drawn. The gaps are to scale.`,
       first: "First involvement",
       gap: (until: string) => `0:00–${until} · no tracked movement`,
     },
@@ -472,6 +474,7 @@ export const en = {
     gameFacts: (blue: string, red: string, game: number, patch: string, league: string) =>
       `${blue} (blue) vs ${red} (red) · Game\u00a0${game} · Patch\u00a0${patch} · ${league}`,
     verdict: {
+      reference: (champion: string, clocks: string[]) => `Reference game · Jungler (${champion}) involved at\u00a0${clocks.join(",\u00a0")}`,
       involved: (champion: string, clocks: string[]) =>
         clocks.length === 1
           ? `Opponent jungler (${champion}) came to the lane or fought there at\u00a0${clocks[0]}.`

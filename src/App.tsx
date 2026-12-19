@@ -5,6 +5,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Footer } from "./components/Footer";
 import { LaneColumns } from "./components/LaneColumns";
 import { Masthead } from "./components/Masthead";
+import { RecordingProvider } from "./components/Recording";
 import { SceneScreen } from "./components/SceneScreen";
 import { ScreenNav } from "./components/ScreenNav";
 import { chooseSource, type GameSource } from "./data/source";
@@ -15,6 +16,7 @@ import type { DraftMemo } from "./memo/memo";
 import { createBrowserMemoStorage, type MemoStorage } from "./memo/storage";
 import { POSITIONS, type GameRecord, type Position } from "./model/game-record";
 import { createInitialState, createReducer, theirPicks } from "./state/app";
+import { displayDraft } from "./state/pro";
 import { deriveView } from "./state/view";
 
 type Load =
@@ -40,20 +42,24 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
   // The 95% intervals and the 15:00 values stay folded away until the coach opens them, for every lane at once.
   const [details, setDetails] = useState(false);
 
-  // Moving to another screen puts the focus on its heading, so a keyboard or screen-reader user starts at the top of it.
+  // Moving to another screen starts it at the top and puts the focus on its heading, so a keyboard or screen-reader user starts
+  // at the top of it, and so does everyone else: a page left scrolled by the screen before (a champion tile far down the board)
+  // would cut the first screen of the next one, the screen it is built to be read from.
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    pageHeading.current?.focus({ preventScroll: false });
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    pageHeading.current?.focus({ preventScroll: true });
   }, [state.screen]);
 
   const windowName = t.conditions.windowName(state.window);
   const confirmed = Object.keys(state.draft.picks).length;
   const practicing = state.screen === "board" && state.boardMode === "pro";
-  const setup = state.pro.draft.setup;
+  const shown = displayDraft(state.pro);
+  const setup = shown.setup;
   const title =
     state.screen === "lanes"
       ? t.screens.lanes.title
@@ -68,7 +74,7 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
       : state.screen === "board"
         ? practicing
           ? t.pro.meta(
-              state.pro.draft.actions.length,
+              shown.actions.length,
               ownTeam,
               setup.oursSide === "blue" ? t.pro.setup.blue : t.pro.setup.red,
               setup.oursOrder === "first" ? t.pro.setup.first : t.pro.setup.second,
@@ -79,13 +85,15 @@ function Workspace({ source, games, storage }: { source: GameSource; games: Game
   return (
     <>
       <ScreenNav screen={state.screen} dispatch={dispatch} />
-      <main className="workspace" id="main" data-screen={state.screen}>
+      <main className="workspace" data-practice={practicing} id="main" data-screen={state.screen}>
         <div className="page-title">
           <div className="page-heading">
             <h1 tabIndex={-1} ref={pageHeading}>
               {title}
             </h1>
-            <p className="page-meta" data-testid="page-meta">
+            {/* On the scene and in the practice the same words are already on the screen (the window pressed in the conditions beside
+                and the game in the panel; the turn in the banner and the sides in the strip's legend). They stay for a screen reader and cost no line. */}
+            <p className={state.screen === "scene" || practicing ? "page-meta visually-hidden" : "page-meta"} data-testid="page-meta">
               {meta}
             </p>
           </div>
@@ -159,7 +167,7 @@ function Shell({ storage }: { storage: MemoStorage }) {
           </p>
         ) : (
           <ErrorBoundary>
-            <Workspace source={load.source} games={load.games} storage={storage} />
+            <RecordingProvider><Workspace source={load.source} games={load.games} storage={storage} /></RecordingProvider>
           </ErrorBoundary>
         ))}
       <Footer source={source} />

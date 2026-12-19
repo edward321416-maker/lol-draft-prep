@@ -1,3 +1,4 @@
+import { displayDraft } from "./pro.ts";
 import { analyzeCombination, analyzeLane, type LaneAnalysis } from "../logic/analysis.ts";
 import type { JudgedMatch } from "../logic/judge.ts";
 import { listPatches } from "../logic/patch.ts";
@@ -116,7 +117,7 @@ export function deriveView(games: readonly GameRecord[], state: AppState): AppVi
 
   const proLanes = {} as Record<Lane, ProLaneView>;
   for (const lane of LANES) {
-    const made = laneOfDraft(state.pro.draft, lane);
+    const made = laneOfDraft(displayDraft(state.pro), lane);
     const analysis = made.missing.length === 0 ? analyzeCombination(games, target, lane, made.ours, made.theirs, state.range, state.window) : null;
     const match: ProMatch = !analysis ? "incomplete" : analysis.scope === "none" ? "none" : analysis.scope;
     proLanes[lane] = { ...made, match, analysis };
