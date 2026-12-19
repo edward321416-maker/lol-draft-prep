@@ -6,9 +6,39 @@
 /data/
 /derived/
 /local-data/
+/lol-derived/
+/app-data/
+/real-data/
+/private/
+/grid/
+*grid-starter*/
 .env
 .env.*
 !.env.example
+
+# Local recordings, replays, and private captures
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.avi
+*.rofl
+!e2e/fixtures/synthetic-clock.webm
+/recordings/
+/videos/
+/captures/
+/local-shots/
+/notes/
+
+# Generated standalone demos, reports, logs, and temporary outputs
+*.html
+!index.html
+*.log
+*.zip
+*.tar.gz
+/out/
+/output/
+/tmp/
 
 # Dependencies and build output
 node_modules/

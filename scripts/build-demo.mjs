@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { standaloneHtmlNoticeComments } from "./notices.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -61,6 +62,9 @@ try {
   html = html.replace("</body>", () => `${inline}</body>`);
   if (!html.includes(inline)) throw new Error("The inlined script is not the built script");
   html = html.replace("<title>Cloud9 Draft Prep · Lane scouting</title>", () => "<title>Cloud9 Draft Prep · Offline demo</title>");
+  const notices = standaloneHtmlNoticeComments(repo);
+  if (!html.includes("</html>")) throw new Error("Expected closing </html> tag");
+  html = html.replace("</html>", () => `${notices}\n</html>`);
   if (/<(?:script|link|img)\b[^>]*\b(?:src|href)="(?!data:)/.test(html.replace(/<a\b[^>]*>/g, ""))) {
     throw new Error("The page still points at an outside file");
   }

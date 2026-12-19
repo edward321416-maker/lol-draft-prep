@@ -280,7 +280,7 @@ export const en = {
       filterNote: "Position is only a filter: any champion fits any turn. Flex = played in several positions.",
       flex: "Flex",
       noRecord: "No position in the games",
-      count: (shown: number, flex: number) => `${shown} champions · ${flex} flex`,
+      count: (shown: number, flex: number) => `${shown} ${shown === 1 ? "champion" : "champions"} · ${flex} flex`,
       none: "No champion matches.",
       over: "The draft is over. Undo to change the last turn.",
       tile: {

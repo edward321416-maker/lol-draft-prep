@@ -1,8 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { pathToFileURL } from "node:url";
+import { existsSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { CHAMPIONS } from "../src/champions/catalog";
 import { newCursor, PRO_PLAN, seenProblems } from "./support";
+
+const defaultClock = fileURLToPath(new URL("./fixtures/synthetic-clock.webm", import.meta.url));
+const clock = process.env.VIDEO_TEST_FILE || defaultClock;
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
@@ -83,16 +87,15 @@ for (const [locale, length] of [["ko", 5], ["en", 3]] as const) {
         await expect(page.locator(".game-title")).toContainText("Lantern Club");
         await expect(page.locator(".timeline")).toHaveAttribute("data-scope", "league");
         await shot("g1-reference");
-        if (process.env.VIDEO_TEST_FILE) {
-          await id("link-recording").click();
-          await id("recording-input").setInputFiles(process.env.VIDEO_TEST_FILE);
-          await expect(id("sync")).toBeEnabled();
-          await id("sync-clock").fill("2:32");
-          await id("sync").click();
-          await id("lead-in").click();
-          await expect.poll(() => id("recording").evaluate(el => (el as HTMLVideoElement).currentTime)).toBeCloseTo(68, 1);
-          await shot("g1-reference-video");
-        }
+        expect(existsSync(clock), `Synthetic clock fixture exists at ${clock}`).toBe(true);
+        await id("link-recording").click();
+        await id("recording-input").setInputFiles(clock);
+        await expect(id("sync")).toBeEnabled();
+        await id("sync-clock").fill("2:32");
+        await id("sync").click();
+        await id("lead-in").click();
+        await expect.poll(() => id("recording").evaluate(el => (el as HTMLVideoElement).currentTime)).toBeCloseTo(68, 1);
+        await shot("g1-reference-video");
         await id("scene-back").click();
         await id("resume").click();
         await expect(id("pro-preview")).toHaveAttribute("data-empty", "false");
@@ -169,11 +172,9 @@ for (const [locale, length] of [["ko", 5], ["en", 3]] as const) {
     await shot("results-1440");
     await shot("results", true);
     await id("game-1").click();
-    if (process.env.VIDEO_TEST_FILE) {
-      await id("open-combo-bot").click();
-      await expect(id("sync-anchor")).toContainText("2:32");
-      await id("scene-back").click();
-    }
+    await id("open-combo-bot").click();
+    await expect(id("sync-anchor")).toContainText("2:32");
+    await id("scene-back").click();
     await id("open-combo-top").click();
     await expect(id("recording")).toHaveCount(0);
     await expect(page.locator(".timeline")).toHaveAttribute("data-scope", "opponent");

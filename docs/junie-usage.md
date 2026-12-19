@@ -128,4 +128,4 @@ Both runs used the logged-in JetBrains subscription. No plan, top-up or purchase
   review; the regression tests are Claude's, written from the review's concrete inputs.
 - The review had no input from real records. Whether the numbers behave on real data was checked separately on the local machine by
   Claude, and only pass/fail results leave that machine.
-- Neither run looked at fearless-draft effects (champions already played earlier in a series becoming unavailable). The app does not model them.
+- Neither Junie run evaluated fearless-draft logic; both runs predated the Fearless feature and stayed within the original metric review. The current pro-order practice board models hard Fearless across BO3/BO5 series: champions picked by either team in earlier games are locked (unavailable to pick or ban) for later games, while ordinary bans reset each game.

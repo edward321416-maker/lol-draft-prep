@@ -89,6 +89,24 @@ check(
 );
 check("names the image source and the rights holder, in English and Korean", /Data Dragon/.test(html) && html.includes("the rights belong to Riot Games") && html.includes("권리는 Riot Games에 있어요"));
 check("carries the Riot Games notice", /isn't endorsed by Riot Games/.test(html));
+check(
+  "ships the project code MIT license",
+  html.includes("MIT License") &&
+    html.includes("Copyright (c) 2026 Cloud9 Draft Prep contributors") &&
+    html.includes("Permission is hereby granted, free of charge"),
+);
+check(
+  "ships third-party MIT notices for react, react-dom and scheduler",
+  html.includes("=== react ") &&
+    html.includes("=== react-dom ") &&
+    html.includes("=== scheduler ") &&
+    html.includes("Meta Platforms, Inc."),
+);
+check(
+  "keeps the Riot Games rights notice separate from the code MIT license",
+  html.includes("RIOT GAMES ASSET RIGHTS AND LEGAL NOTICE (SEPARATE FROM CODE MIT LICENSE)") &&
+    html.includes("NOT covered by the MIT license"),
+);
 
 const bytes = statSync(path.resolve(file)).size;
 const sha = createHash("sha256").update(readFileSync(path.resolve(file))).digest("hex");

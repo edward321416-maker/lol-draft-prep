@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { seenProblems } from "./support";
 
@@ -17,12 +17,13 @@ async function afterMobileJump(target: Locator) {
   expect(exposed).toBe(true);
 }
 
-const clock = process.env.VIDEO_TEST_FILE;
+const defaultClock = fileURLToPath(new URL("./fixtures/synthetic-clock.webm", import.meta.url));
+const clock = process.env.VIDEO_TEST_FILE || defaultClock;
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
 for (const locale of ["ko", "en", "sandbox"] as const) {
   test("local recording with synthetic clock · " + locale, async ({ page, context }) => {
-    test.skip(!clock, "Provide the separate synthetic clock via VIDEO_TEST_FILE");
+    expect(existsSync(clock), `Synthetic clock fixture exists at ${clock}`).toBe(true);
     test.setTimeout(90_000);
     const external: string[] = [], errors: string[] = [];
     context.on("request", request => {

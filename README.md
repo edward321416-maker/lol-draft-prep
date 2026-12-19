@@ -16,14 +16,24 @@ Korean captures of the virtual games at 1440×900; English ones and the 1280, 82
 
 ## Run it
 
-Needs Node 22 or newer (developed on Node 24 and npm 11).
+Needs Node 22 or newer (developed on Node 24 and npm 11). Uses the bundled virtual games by default (`DRAFT_PREP_DATA_DIR` unset).
 
 ```sh
 npm install
 npm run dev        # http://localhost:5173
 ```
 
-`npm run build` makes a static build in `dist/`; `npm run preview` serves it.
+Normal build and test workflow:
+
+```sh
+npm run typecheck   # TypeScript check
+npm test            # Unit tests (Vitest)
+npm run build       # Type-check and static build in dist/ (ships LICENSE, THIRD-PARTY-NOTICES.txt and RIOT-NOTICE.txt)
+npm run preview     # Serve dist/ at http://localhost:4173
+npm run e2e:install # Download Playwright Chromium into node_modules (once)
+npm run test:e2e    # Browser end-to-end suite against the virtual games
+npm run demo:verify # Build, scan and verify the offline standalone HTML (BO5/BO3 Fearless + synthetic clock video tests)
+```
 
 | Command | What it does |
 | --- | --- |
@@ -38,7 +48,7 @@ npm run dev        # http://localhost:5173
 | `npm run champions:verify -- <folder>` | Checks the champion catalog against a Data Dragon folder holding `ko_KR-champion.json` and `en_US-champion.json` (names, ids, numeric keys, no duplicates) and the portrait files (173 PNGs of 128×128, none the same as another); add `--table` for the whole table. The app keeps only identifiers and localized names from the JSON |
 | `npm run demo:build -- <file.html>` | Builds the offline demo: one self-contained HTML file with the app and the virtual games (see [Offline demo](#offline-demo)) |
 | `npm run demo:check -- <file.html>` | Scans a demo file: no source map, no outside address or network API, no local path, setting, secret or provider data |
-| `npm run demo:verify` | Builds a demo in a temporary folder, scans it, opens it from the disk with the network blocked, and opens it inside `<iframe sandbox="allow-scripts">` served from localhost (add `-- --file <demo.html> [--shots <folder>]` to test an existing one and write Korean captures) |
+| `npm run demo:verify` | Builds a demo in a temporary folder, scans it, and runs the offline browser suite (disk `file://`, restricted `<iframe sandbox="allow-scripts">`, BO5/BO3 hard Fearless series, and the bundled synthetic-clock recording test with zero skips; add `-- --file <demo.html> [--shots <folder>]` to test an existing file) |
 | `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
 | `npm run local:report` | With `DRAFT_PREP_DATA_DIR` set: prints matched / judgeable / involved counts for chosen opponents with the app's default candidates (counts only) |
 | `npm run local:shots -- <folder>` | With `DRAFT_PREP_DATA_DIR` set: screenshots of the app on the local records, written to a folder **outside** the repository |
@@ -123,7 +133,7 @@ The app reads **derived** game records (see the schema below), never raw provide
 
 ```powershell
 # PowerShell
-$env:DRAFT_PREP_DATA_DIR = "D:\Users\you\Desktop\cloud9\lol-derived"
+$env:DRAFT_PREP_DATA_DIR = "D:\path\to\lol-derived"
 npm run dev
 ```
 
@@ -150,7 +160,7 @@ What the screen does with a real, many-team data set:
 
 `npm run local:report` and `npm run local:shots` print or draw numbers from the local records. Their output stays on your machine: `local:shots` refuses to write inside this repository.
 
-Derived data must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, `/data/`, `/derived/`, `/local-data/` and `.env` files out of the repository.
+Derived data, local recordings and generated outputs must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, real-data folders (`/data/`, `/derived/`, `/local-data/`, `/lol-derived/`, `/app-data/`), `.env` files, local video/replay files (except the synthetic test fixture `e2e/fixtures/synthetic-clock.webm`) and generated standalone `.html` files out of the repository.
 
 ### The game record
 
@@ -179,11 +189,15 @@ scripts/        local reports, the offline demo's build, scan and verification
 
 ## Offline demo
 
-The default build supports user-selected recordings and opens on the map until one is linked. Add `--map-only` to `demo:build` to reproduce the separate Fearless-only artifact. Both variants keep practice history in memory. `demo:verify` exercises 60 turns in English and 100 in Korean. To include recording tests, set `VIDEO_TEST_FILE` to the separate two-minute synthetic WebM starting at game time 2:32. Use `FEARLESS_SHOTS` and `VIDEO_SHOTS` for optional screenshot directories. Keep real recordings out of the test suite.
+```sh
+npm run demo:build -- path/to/cloud9-draft-prep-offline-demo.html
+npm run demo:check -- path/to/cloud9-draft-prep-offline-demo.html
+npm run demo:verify
+```
 
-`npm run demo:build -- <file.html>` writes **one HTML file** (about 6.7 MiB including all portraits and the map) that holds the app and the virtual games. Double-click it: it opens from the disk (`file://`) in a browser with no server, no install and no network. It uses the same code as the app, with three differences: it never asks a server for local data, it keeps memos and the language choice under names of their own (`cloud9-draft-prep.demo.memos.v1`, `cloud9-draft-prep.demo.locale`) so it never reads or changes what the app itself saved, and the footer says it is the offline demo.
+`npm run demo:build -- <file.html>` writes **one self-contained HTML file** (about 6.7 MiB including all portraits, the map, the code MIT license, third-party MIT notices for `react`, `react-dom` and `scheduler`, and the separate Riot Games rights notice) that holds the app and the virtual games. Double-click it: it opens from disk (`file://`) in a browser with no server, no install and no network. It uses the same code as the app, with three differences: it never asks a server for local data, it keeps memos and the language choice under names of their own (`cloud9-draft-prep.demo.memos.v1`, `cloud9-draft-prep.demo.locale`) so it never reads or changes what the app itself saved, and the footer says it is the offline demo.
 
-`npm run demo:check -- <file.html>` scans the file (no source map, no tag that loads anything, no absolute address except XML names and React's error-help text, no `fetch` or other network API, no local path, setting or secret, no provider data) and `npm run demo:verify` also opens it from the disk with every network request blocked and walks the main flow: lane compare, candidates, 8 / 10 minutes, the board (preview, confirm, ban), League reference, scene, saving and reopening a memo, back to the board, Korean, reload, and that a saved value under the app's usual keys is left exactly as it was.
+The default build supports user-selected local recordings and opens on the map until one is linked. Add `--map-only` to `demo:build` to reproduce the separate Fearless-only artifact. Both variants keep practice history in memory. `npm run demo:check -- <file.html>` scans the file (no source map, no tag that loads anything, no absolute address except XML names and React's error-help text, no `fetch` or other network API, no local path, setting or secret, no provider data, and all required MIT and Riot notices present). `npm run demo:verify` builds into a temporary folder, scans it, and runs the offline browser suite with every network request blocked: main disk flow, restricted iframe flow, 60-turn English BO3 and 100-turn Korean BO5 hard Fearless series, and the local recording sync test using the bundled synthetic-only clock fixture (`e2e/fixtures/synthetic-clock.webm`, no game footage; override with `VIDEO_TEST_FILE`). Use `FEARLESS_SHOTS` and `VIDEO_SHOTS` for optional screenshot directories. Keep real recordings out of the repository and test suite.
 
 **Restricted frames.** "Save memo" is a plain button, not a form submission. A frame with `sandbox="allow-scripts"` and no `allow-forms` refuses to submit any form (the browser logs "Blocked form submission …" and the handler never runs), and without `allow-same-origin` it has no browser storage either. In such a frame the demo still saves the memo in the screen's memory and reopens it, shows a standing warning in English and Korean (on the Match Scene screen, where memos are saved) that browser storage is blocked and that a reload or closing the page loses the memos, and says the same in the line under the save button. `npm run demo:verify` opens the demo in exactly that frame, saves and reopens a memo (window 10 → 8 minutes → reopen restores 10 minutes, the League reference game and the 4:18 scene), reloads to show the memos are gone and the warning is still there, and checks that nothing but the two local documents was requested. With `allow-same-origin` (or from a file) the memo is stored as before and survives a reload.
 
@@ -204,4 +218,4 @@ records do and do not prove are in [`docs/junie-usage.md`](docs/junie-usage.md);
 
 ## License
 
-[MIT](LICENSE) for the code. Champion names, the champion portraits and the minimap (Riot Games Data Dragon 16.20.1, in `src/assets/ddragon/`) belong to Riot Games and are not covered by that licence; they are used only to identify champions and the map.
+[MIT](LICENSE) for this project's code. Built artifacts (`dist/` and the offline standalone HTML) ship with `LICENSE`, third-party MIT notices (`react`, `react-dom`, `scheduler`), and the separate Riot Games rights notice. Champion names, the champion portraits and the minimap (Riot Games Data Dragon 16.20.1, in `src/assets/ddragon/`) belong to Riot Games and are **not** covered by the MIT license; they are used only to identify champions and the map.
