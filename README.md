@@ -5,6 +5,8 @@ A pre-draft lane scouting tool for League of Legends coaches, built for the Clou
 A Cloud9 coach picks the opponent and a patch range, compares the top, mid and bot lane matchups side by side, swaps the champions Cloud9 is considering, carries a lane to a **ban-pick board** where the candidates can be previewed, confirmed and undone, and opens the games with that exact matchup to see **when and how the opponent's jungler got involved in that lane in the first 10 minutes (8 on request)**. A draft memo keeps the conclusion tied to its evidence: the game, its source, the scene time and both champion sets. Champions are shown with their Riot Data Dragon portrait and name (Korean or English).
 
 > Cloud9 Draft Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+>
+> Cloud9 Draft Prep was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
 
 **GRID data is not included in this repository.** It is licensed for the hackathon only. The app ships with virtual games (invented teams and leagues, real champion names) and can read derived records from a local folder you point it at; see [Use a local derived-data folder](#use-a-local-derived-data-folder).
 
@@ -30,9 +32,9 @@ npm run typecheck   # TypeScript check
 npm test            # Unit tests (Vitest)
 npm run build       # Type-check and static build in dist/ (ships LICENSE, THIRD-PARTY-NOTICES.txt and RIOT-NOTICE.txt)
 npm run preview     # Serve dist/ at http://localhost:4173
-npm run e2e:install # Download Playwright Chromium into node_modules (once)
+npm run e2e:install # Download Playwright Chromium into node_modules (once; required before test:e2e and demo:verify)
 npm run test:e2e    # Browser end-to-end suite against the virtual games
-npm run demo:verify # Build, scan and verify the offline standalone HTML (BO5/BO3 Fearless + synthetic clock video tests)
+npm run demo:verify # Build, scan and verify the offline standalone HTML (BO5/BO3 Fearless + synthetic clock video tests; requires e2e:install first)
 ```
 
 | Command | What it does |
@@ -48,7 +50,7 @@ npm run demo:verify # Build, scan and verify the offline standalone HTML (BO5/BO
 | `npm run champions:verify -- <folder>` | Checks the champion catalog against a Data Dragon folder holding `ko_KR-champion.json` and `en_US-champion.json` (names, ids, numeric keys, no duplicates) and the portrait files (173 PNGs of 128×128, none the same as another); add `--table` for the whole table. The app keeps only identifiers and localized names from the JSON |
 | `npm run demo:build -- <file.html>` | Builds the offline demo: one self-contained HTML file with the app and the virtual games (see [Offline demo](#offline-demo)) |
 | `npm run demo:check -- <file.html>` | Scans a demo file: no source map, no outside address or network API, no local path, setting, secret or provider data |
-| `npm run demo:verify` | Builds a demo in a temporary folder, scans it, and runs the offline browser suite (disk `file://`, restricted `<iframe sandbox="allow-scripts">`, BO5/BO3 hard Fearless series, and the bundled synthetic-clock recording test with zero skips; add `-- --file <demo.html> [--shots <folder>]` to test an existing file) |
+| `npm run demo:verify` | Requires `npm run e2e:install` first; builds a demo in a temporary folder, scans it, and runs the offline browser suite (disk `file://`, restricted `<iframe sandbox="allow-scripts">`, BO5/BO3 hard Fearless series, and the bundled synthetic-clock recording test with zero skips; add `-- --file <demo.html> [--shots <folder>]` to test an existing file) |
 | `npm run fixtures:export -- <folder>` | Writes the virtual games as JSON records into a folder |
 | `npm run local:report` | With `DRAFT_PREP_DATA_DIR` set: prints matched / judgeable / involved counts for chosen opponents with the app's default candidates (counts only) |
 | `npm run local:shots -- <folder>` | With `DRAFT_PREP_DATA_DIR` set: screenshots of the app on the local records, written to a folder **outside** the repository |
@@ -192,6 +194,7 @@ scripts/        local reports, the offline demo's build, scan and verification
 ```sh
 npm run demo:build -- path/to/cloud9-draft-prep-offline-demo.html
 npm run demo:check -- path/to/cloud9-draft-prep-offline-demo.html
+npm run e2e:install  # once, required before demo:verify
 npm run demo:verify
 ```
 
@@ -218,4 +221,4 @@ records do and do not prove are in [`docs/junie-usage.md`](docs/junie-usage.md);
 
 ## License
 
-[MIT](LICENSE) for this project's code. Built artifacts (`dist/` and the offline standalone HTML) ship with `LICENSE`, third-party MIT notices (`react`, `react-dom`, `scheduler`), and the separate Riot Games rights notice. Champion names, the champion portraits and the minimap (Riot Games Data Dragon 16.20.1, in `src/assets/ddragon/`) belong to Riot Games and are **not** covered by the MIT license; they are used only to identify champions and the map.
+[MIT](LICENSE) for this project's code. Built artifacts ship with `LICENSE`, third-party MIT notices (`react`, `react-dom`, `scheduler`, plus `vite` for the `dist/` modulepreload polyfill), and the separate Riot Games rights notice. Champion names, the champion portraits and the minimap (Riot Games Data Dragon 16.20.1, in `src/assets/ddragon/`) belong to Riot Games and are **not** covered by the MIT license; they are used only to identify champions and the map.

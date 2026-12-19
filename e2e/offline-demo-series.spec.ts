@@ -13,6 +13,7 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 for (const [locale, length] of [["ko", 5], ["en", 3]] as const) {
   test("offline hard Fearless BO" + length + " · " + locale, async ({ page, context }) => {
     test.setTimeout(240_000);
+    expect(existsSync(clock), `Synthetic clock fixture exists at ${clock}`).toBe(true);
     const requests: string[] = [];
     const errors: string[] = [];
     context.on("request", req => { if (!/^(file|data|blob):/.test(req.url())) requests.push(req.url()); });
@@ -87,7 +88,6 @@ for (const [locale, length] of [["ko", 5], ["en", 3]] as const) {
         await expect(page.locator(".game-title")).toContainText("Lantern Club");
         await expect(page.locator(".timeline")).toHaveAttribute("data-scope", "league");
         await shot("g1-reference");
-        expect(existsSync(clock), `Synthetic clock fixture exists at ${clock}`).toBe(true);
         await id("link-recording").click();
         await id("recording-input").setInputFiles(clock);
         await expect(id("sync")).toBeEnabled();

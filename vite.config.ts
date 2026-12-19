@@ -13,7 +13,7 @@ function shipNoticesPlugin(): Plugin {
     name: "ship-notices",
     apply: "build",
     generateBundle() {
-      const notices = loadNotices(repoDir);
+      const notices = loadNotices(repoDir, { includeVitePreload: true });
       this.emitFile({ type: "asset", fileName: "LICENSE", source: `${notices.projectLicense}\n` });
       this.emitFile({ type: "asset", fileName: "THIRD-PARTY-NOTICES.txt", source: `${notices.thirdPartyNotices}\n` });
       this.emitFile({ type: "asset", fileName: "RIOT-NOTICE.txt", source: `${notices.riotNotice}\n` });

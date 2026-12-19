@@ -2,7 +2,7 @@ import type { GameSource } from "../data/source";
 import { DDRAGON_VERSION } from "../champions/catalog";
 import { OFFLINE_DEMO } from "../demo";
 import { useI18n } from "../i18n";
-import { RIOT_NOTICE } from "../legal";
+import { RIOT_LEGAL_JIBBER_JABBER, RIOT_NOTICE } from "../legal";
 
 export function Footer({ source }: { source: GameSource | null }) {
   const { t } = useI18n();
@@ -16,7 +16,7 @@ export function Footer({ source }: { source: GameSource | null }) {
           <p>{t.footer.sourcesBody(DDRAGON_VERSION)}</p>
         </details>
         <p className="riot-notice" lang="en">
-          {RIOT_NOTICE}
+          {RIOT_NOTICE} {RIOT_LEGAL_JIBBER_JABBER}
         </p>
       </div>
     </footer>

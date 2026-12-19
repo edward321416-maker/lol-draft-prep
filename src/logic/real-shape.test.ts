@@ -39,7 +39,7 @@ function game(
   };
 }
 
-const C9: [string, string] = ["47351", "Cloud9 Kia"];
+const C9: [string, string] = ["90001", "Cloud9 Demo"];
 const FQ: [string, string] = ["fq", "Harbor Hawks"];
 const TL1: [string, string] = ["tl", "Northwind Labs"];
 const TL2: [string, string] = ["tl", "Northwind"];
@@ -82,7 +82,7 @@ describe("teams in a real feed", () => {
 
   it("keeps the coach's own team out of the opponent list and out of the default", () => {
     const teams = listTeams(games);
-    expect(teams.find((team) => team.id === "47351")?.own).toBe(true);
+    expect(teams.find((team) => team.id === "90001")?.own).toBe(true);
     expect(opponentChoices(teams).map((team) => team.name)).toEqual([
       "Delta Drift",
       "Harbor Hawks",
@@ -98,7 +98,7 @@ describe("teams in a real feed", () => {
   });
 
   it("falls back to the team with the most games when the own team is not in the data", () => {
-    const other = games.filter((g) => g.teams.blue.id !== "47351" && g.teams.red.id !== "47351");
+    const other = games.filter((g) => g.teams.blue.id !== "90001" && g.teams.red.id !== "90001");
     expect(defaultOpponent(listTeams(other), other)?.id).toBe("tl");
   });
 

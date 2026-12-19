@@ -90,6 +90,10 @@ check(
 check("names the image source and the rights holder, in English and Korean", /Data Dragon/.test(html) && html.includes("the rights belong to Riot Games") && html.includes("권리는 Riot Games에 있어요"));
 check("carries the Riot Games notice", /isn't endorsed by Riot Games/.test(html));
 check(
+  "carries the Riot Games Legal Jibber Jabber notice",
+  html.includes('was created under Riot Games\' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.'),
+);
+check(
   "ships the project code MIT license",
   html.includes("MIT License") &&
     html.includes("Copyright (c) 2026 Cloud9 Draft Prep contributors") &&

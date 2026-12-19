@@ -13,16 +13,37 @@ function extractExportedString(filePath, constantName) {
   return JSON.parse(match[1]);
 }
 
+function extractViteCoreMitLicense(repoDir) {
+  const viteDir = path.join(repoDir, "node_modules", "vite");
+  const meta = JSON.parse(readFileSync(path.join(viteDir, "package.json"), "utf8"));
+  const raw = readFileSync(path.join(viteDir, "LICENSE.md"), "utf8");
+  const start = raw.indexOf("MIT License");
+  const end = raw.indexOf("# Licenses of bundled dependencies");
+  if (start < 0 || end <= start) {
+    throw new Error("Could not extract Vite core MIT license from node_modules/vite/LICENSE.md");
+  }
+  const licenseText = raw.slice(start, end).trim();
+  return {
+    name: meta.name ?? "vite",
+    version: meta.version ?? "unknown",
+    license: meta.license ?? "MIT",
+    note: "modulepreload polyfill",
+    licenseText,
+  };
+}
+
 function assertHtmlCommentSafe(label, text) {
   if (text.includes("-->") || text.includes("--")) {
     throw new Error(`${label} contains "--", which is not allowed inside an HTML comment`);
   }
 }
 
-export function loadNotices(repoDir) {
+export function loadNotices(repoDir, { includeVitePreload = false } = {}) {
   const projectLicense = readFileSync(path.join(repoDir, "LICENSE"), "utf8").trim();
   const ddragonVersion = extractExportedString(path.join(repoDir, "src", "champions", "catalog.ts"), "DDRAGON_VERSION");
-  const riotDisclaimer = extractExportedString(path.join(repoDir, "src", "legal.ts"), "RIOT_NOTICE");
+  const legalFile = path.join(repoDir, "src", "legal.ts");
+  const riotDisclaimer = extractExportedString(legalFile, "RIOT_NOTICE");
+  const riotLegalJibberJabber = extractExportedString(legalFile, "RIOT_LEGAL_JIBBER_JABBER");
 
   const packageEntries = RUNTIME_PACKAGES.map((pkg) => {
     const pkgDir = path.join(repoDir, "node_modules", pkg);
@@ -32,12 +53,18 @@ export function loadNotices(repoDir) {
       name: meta.name ?? pkg,
       version: meta.version ?? "unknown",
       license: meta.license ?? "MIT",
+      note: null,
       licenseText,
     };
   });
 
+  if (includeVitePreload) {
+    packageEntries.push(extractViteCoreMitLicense(repoDir));
+  }
+
   const thirdPartyBlocks = packageEntries.map(
-    (entry) => `=== ${entry.name} ${entry.version} (${entry.license}) ===\n\n${entry.licenseText}`,
+    (entry) =>
+      `=== ${entry.name} ${entry.version} (${entry.license}${entry.note ? `, ${entry.note}` : ""}) ===\n\n${entry.licenseText}`,
   );
   const thirdPartyNotices = [
     "Third-party runtime code notices (MIT)",
@@ -55,6 +82,8 @@ export function loadNotices(repoDir) {
     "They are shown only to identify champions and the map with virtual games.",
     "",
     riotDisclaimer,
+    "",
+    riotLegalJibberJabber,
   ].join("\n");
 
   return {
@@ -62,13 +91,14 @@ export function loadNotices(repoDir) {
     thirdPartyNotices,
     riotNotice,
     riotDisclaimer,
+    riotLegalJibberJabber,
     ddragonVersion,
     packages: packageEntries.map(({ name, version, license }) => ({ name, version, license })),
   };
 }
 
 export function standaloneHtmlNoticeComments(repoDir) {
-  const notices = loadNotices(repoDir);
+  const notices = loadNotices(repoDir, { includeVitePreload: false });
   const codeBlock = [
     "CODE LICENSE (MIT) AND THIRD-PARTY RUNTIME CODE NOTICES",
     "Applies to the application code and bundled runtime libraries only; does not cover Riot Games assets.",
