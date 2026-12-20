@@ -20,7 +20,7 @@ export const ko: Messages = {
     otherLocal: "로컬 데이터",
     otherLocalDetail: (games, skipped) => `로컬 데이터 · ${games}세트${skipped > 0 ? `, ${skipped}건 제외` : ""}`,
     virtualHint: "팀, 리그, 경기는 모두 데모용으로 만든 가상 자료예요.",
-    fallback: "실제 데이터를 읽지 못했어요. 대신 이 화면에 가상 데모 데이터를 보여드려요. DRAFT_PREP_DATA_DIR에 지정된 폴더와 권한을 확인한 뒤 새로고침하세요.",
+    fallback: "실제 데이터를 읽지 못했어요. 대신 이 화면에 가상 데모 데이터를 보여드려요. 앱을 시작할 때 지정한 데이터 폴더가 존재하고 읽을 수 있는지 확인한 뒤 새로고침하세요.",
   },
   language: { label: "언어", switchTo: "English" },
 

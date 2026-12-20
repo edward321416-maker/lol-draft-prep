@@ -20,8 +20,8 @@ describe("source fallback notice", () => {
     expect(html).toContain('data-testid="source-fallback"');
     expect(html).toContain("Real data could not be read");
     expect(html).toContain("virtual demo data");
-    expect(html).toContain("DRAFT_PREP_DATA_DIR");
-    expect(html).toContain("permissions");
+    expect(html).toContain("data folder the app was started with exists");
+    expect(html).toContain("can be read");
     expect(html).toContain("reload");
     expect(html).not.toContain("500");
   });
@@ -32,8 +32,8 @@ describe("source fallback notice", () => {
     expect(html).toContain('data-testid="source-fallback"');
     expect(html).toContain("실제 데이터를 읽지 못했어요");
     expect(html).toContain("가상 데모 데이터");
-    expect(html).toContain("DRAFT_PREP_DATA_DIR");
-    expect(html).toContain("권한");
+    expect(html).toContain("앱을 시작할 때 지정한 데이터 폴더가 존재하고");
+    expect(html).toContain("읽을 수 있는지");
     expect(html).toContain("새로고침");
     expect(html).not.toContain("500");
   });

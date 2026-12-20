@@ -26,7 +26,7 @@ export const en = {
     otherLocalDetail: (games: number, skipped: number) =>
       `Local data · ${games} ${games === 1 ? "game" : "games"}${skipped > 0 ? `, ${skipped} skipped` : ""}`,
     virtualHint: "Teams, leagues and games are invented for this demo.",
-    fallback: "Real data could not be read. This screen shows virtual demo data instead. Check the folder named by DRAFT_PREP_DATA_DIR and its permissions, then reload.",
+    fallback: "Real data could not be read. This screen shows virtual demo data instead. Check that the data folder the app was started with exists and can be read, then reload.",
   },
   language: { label: "Language", switchTo: "한국어" },
 
