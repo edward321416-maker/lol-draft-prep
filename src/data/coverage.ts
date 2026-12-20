@@ -39,7 +39,7 @@ export function describeCoverage(games: readonly GameRecord[]): Coverage | undef
 export function parseCoverage(value: unknown): Coverage | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const { leagues, teams, patchFrom, patchTo } = value as Record<string, unknown>;
-  if (!Array.isArray(leagues) || !leagues.every((league) => typeof league === "string" && league.length > 0)) return undefined;
+  if (!Array.isArray(leagues) || leagues.length === 0 || !leagues.every((league) => typeof league === "string" && league.length > 0)) return undefined;
   if (typeof teams !== "number" || !Number.isInteger(teams) || teams < 0) return undefined;
   if (typeof patchFrom !== "string" || typeof patchTo !== "string" || !patchFrom || !patchTo) return undefined;
   return { leagues: [...leagues], teams, patchFrom, patchTo };

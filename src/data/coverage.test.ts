@@ -39,6 +39,7 @@ describe("parseCoverage", () => {
     expect(parseCoverage(null)).toBeUndefined();
     expect(parseCoverage("LCK")).toBeUndefined();
     expect(parseCoverage({ ...good, leagues: "LCK" })).toBeUndefined();
+    expect(parseCoverage({ ...good, leagues: [] })).toBeUndefined();
     expect(parseCoverage({ ...good, leagues: [1] })).toBeUndefined();
     expect(parseCoverage({ ...good, teams: -1 })).toBeUndefined();
     expect(parseCoverage({ ...good, teams: 2.5 })).toBeUndefined();

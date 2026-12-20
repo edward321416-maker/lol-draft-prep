@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,10 +69,71 @@ describe("npm run build:site", () => {
     expect(result.output).toContain("--allow-skipped");
   });
 
+  it("refuses --out pointing at the repo root, a parent folder, or any path inside the repo outside site-dist", () => {
+    const newInside = path.join(repo, "unignored-site-out-test");
+    const docsSite = path.join(repo, "docs", "site");
+    const prefixTrick = path.join(repo, "site-dist-other");
+    const parentDir = path.dirname(repo);
+    const swapCase = (value: string) =>
+      value.replace(/[A-Za-z]/g, (ch) => (ch === ch.toLowerCase() ? ch.toUpperCase() : ch.toLowerCase()));
+
+    for (const target of [newInside, docsSite, "docs/site", prefixTrick]) {
+      const result = run(["--out", target], { DRAFT_PREP_DATA_DIR: dataDir });
+      expect(result.status, target).toBe(1);
+      expect(result.output, target).toContain("site-dist/");
+    }
+    expect(existsSync(newInside)).toBe(false);
+    expect(existsSync(docsSite)).toBe(false);
+    expect(existsSync(prefixTrick)).toBe(false);
+
+    for (const target of [repo, parentDir]) {
+      const result = run(["--out", target], { DRAFT_PREP_DATA_DIR: dataDir });
+      expect(result.status, target).toBe(1);
+      expect(result.output, target).toContain("must not be the repository or one of its parents");
+    }
+
+    if (process.platform === "win32") {
+      for (const target of [swapCase(newInside), swapCase(docsSite), swapCase(repo), swapCase(parentDir)]) {
+        const result = run(["--out", target], { DRAFT_PREP_DATA_DIR: dataDir });
+        expect(result.status, target).toBe(1);
+      }
+      expect(existsSync(newInside)).toBe(false);
+      expect(existsSync(docsSite)).toBe(false);
+    }
+  });
+
+  it("accepts site-dist and subfolders under site-dist", () => {
+    const siteDist = path.join(repo, "site-dist");
+    const existed = existsSync(siteDist);
+    const target = existed ? path.join(siteDist, `vitest-out-${process.pid}`) : siteDist;
+    try {
+      const result = run(["--out", target], { DRAFT_PREP_DATA_DIR: dataDir });
+      expect(result.status).toBe(0);
+      expect(result.output).toContain("1 game, 0 skipped");
+      expect(existsSync(path.join(target, "api", "source.json"))).toBe(true);
+
+      // A subfolder under site-dist is also accepted by the --out guard (checked without writing).
+      const empty = path.join(work, "no-records-for-guard");
+      mkdirSync(empty, { recursive: true });
+      const subResult = run(["--out", path.join(siteDist, "preview-sub")], { DRAFT_PREP_DATA_DIR: empty });
+      expect(subResult.status).toBe(1);
+      expect(subResult.output).toContain("No valid game record");
+      expect(existsSync(path.join(siteDist, "preview-sub"))).toBe(false);
+
+      if (existed) {
+        const rootGuard = run(["--out", siteDist], { DRAFT_PREP_DATA_DIR: empty });
+        expect(rootGuard.status).toBe(1);
+        expect(rootGuard.output).toContain("No valid game record");
+      }
+    } finally {
+      rmSync(target, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("writes the app, the two data files and the three notices, and nothing else; the notices tell where the games come from", () => {
     const out = path.join(work, "site");
     const result = run(["--out", out, "--base", "/some-site/"], { DRAFT_PREP_DATA_DIR: dataDir });
-    expect(result.output).toContain("1 games, 0 skipped");
+    expect(result.output).toContain("1 game, 0 skipped");
     expect(result.status).toBe(0);
 
     const top = readdirSync(out).sort();

@@ -56,13 +56,38 @@ if (!/^\/([\w.-]+\/)*$/.test(base)) fail(`--base must start and end with "/" (fo
 const outDir = path.resolve(option(args, "--out") ?? path.join(repo, "site-dist"));
 const allowSkipped = args.includes("--allow-skipped");
 
+// Always guard --out against the repository tree, whether or not the folder exists yet (case-insensitively on Windows).
+// Only paths outside the repository, or <repo>/site-dist (ignored by git) and subfolders under it, are allowed.
+function checkOutDir(repoDir, targetDir) {
+  const norm = (value) => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
+  const repoNorm = norm(repoDir);
+  const outNorm = norm(targetDir);
+  const isOutside = (rel) => rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+
+  const relFromRepo = path.relative(repoNorm, outNorm);
+  const relToRepo = path.relative(outNorm, repoNorm);
+
+  if (relFromRepo === "" || !isOutside(relToRepo)) {
+    return "--out must not be the repository or one of its parents.";
+  }
+  if (!isOutside(relFromRepo)) {
+    const inSiteDist = relFromRepo === "site-dist" || relFromRepo.startsWith(`site-dist${path.sep}`);
+    if (!inSiteDist) {
+      return `--out must be outside the repository or under site-dist/ (got ${targetDir}). Derived game data must not be written into the repository tree.`;
+    }
+  }
+  return null;
+}
+
+const outProblem = checkOutDir(repo, outDir);
+if (outProblem) fail(outProblem);
+
 // An existing folder is emptied by the build, so it has to be empty or an earlier site of this script.
 if (existsSync(outDir)) {
   if (!statSync(outDir).isDirectory()) fail(`${outDir} is not a folder.`);
   const entries = readdirSync(outDir);
   const earlierSite = existsSync(path.join(outDir, "index.html")) && existsSync(path.join(outDir, "api", "source.json"));
   if (entries.length > 0 && !earlierSite) fail(`${outDir} is not empty and is not a site built by this script. Choose a new or empty folder.`);
-  if (outDir === repo || repo.startsWith(outDir + path.sep)) fail("--out must not be the repository or one of its parents.");
 }
 
 // 1. The records, checked by the app's own loader.
@@ -79,7 +104,9 @@ if (loaded.skipped > 0 && !allowSkipped) {
 }
 const coverage = describeCoverage(loaded.games);
 const coveragePhrase = coverage ? en.footer.coverage(coverage) : "";
-console.log(`[build:site] ${loaded.games.length} games, ${loaded.skipped} skipped${coverage ? `; ${coverage.leagues.length} leagues, ${coverage.teams} teams, patches ${coverage.patchFrom} to ${coverage.patchTo}` : ""}`);
+console.log(
+  `[build:site] ${loaded.games.length} ${loaded.games.length === 1 ? "game" : "games"}, ${loaded.skipped} skipped${coveragePhrase ? `; ${coveragePhrase}` : ""}`,
+);
 
 // 2. The production build.
 process.env.NODE_ENV = "production";
