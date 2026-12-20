@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { validateOutDir } from "../scripts/out-guard.mjs";
 
 // scripts/build-site.mjs, the static real-data site: what it refuses, and what a build of one small record leaves behind.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -11,9 +12,9 @@ const script = path.join(repo, "scripts", "build-site.mjs");
 let work: string;
 let dataDir: string;
 
-function run(args: string[], env: Record<string, string | undefined>) {
+function run(args: string[], env: Record<string, string | undefined>, cwd = repo) {
   const result = spawnSync(process.execPath, [script, ...args], {
-    cwd: repo,
+    cwd,
     encoding: "utf8",
     env: { ...process.env, DRAFT_PREP_DATA_DIR: undefined, ...env },
   });
@@ -102,33 +103,71 @@ describe("npm run build:site", () => {
     }
   });
 
-  it("accepts site-dist and subfolders under site-dist", () => {
-    const siteDist = path.join(repo, "site-dist");
-    const existed = existsSync(siteDist);
-    const target = existed ? path.join(siteDist, `vitest-out-${process.pid}`) : siteDist;
-    try {
-      const result = run(["--out", target], { DRAFT_PREP_DATA_DIR: dataDir });
-      expect(result.status).toBe(0);
-      expect(result.output).toContain("1 game, 0 skipped");
-      expect(existsSync(path.join(target, "api", "source.json"))).toBe(true);
+  it("refuses aliased paths (extended-length, UNC, trailing dot, junctions, junction cwd) and accepts site-dist and external paths", () => {
+    const outsidePath = path.join(work, "external-site-out");
+    expect(validateOutDir(repo, path.join(repo, "site-dist"))).toMatchObject({ ok: true });
+    expect(validateOutDir(repo, "site-dist", repo)).toMatchObject({ ok: true });
+    expect(validateOutDir(repo, path.join(repo, "site-dist", "preview"))).toMatchObject({ ok: true });
+    expect(validateOutDir(repo, outsidePath)).toMatchObject({ ok: true });
 
-      // A subfolder under site-dist is also accepted by the --out guard (checked without writing).
-      const empty = path.join(work, "no-records-for-guard");
-      mkdirSync(empty, { recursive: true });
-      const subResult = run(["--out", path.join(siteDist, "preview-sub")], { DRAFT_PREP_DATA_DIR: empty });
-      expect(subResult.status).toBe(1);
-      expect(subResult.output).toContain("No valid game record");
-      expect(existsSync(path.join(siteDist, "preview-sub"))).toBe(false);
-
-      if (existed) {
-        const rootGuard = run(["--out", siteDist], { DRAFT_PREP_DATA_DIR: empty });
-        expect(rootGuard.status).toBe(1);
-        expect(rootGuard.output).toContain("No valid game record");
-      }
-    } finally {
-      rmSync(target, { recursive: true, force: true });
+    // Extended-length (\\?\, \\.\) and UNC paths are refused outright.
+    for (const bad of [
+      `\\\\?\\${repo}`,
+      `\\\\?\\${path.join(repo, "docs", "site")}`,
+      `\\\\.\\${repo}`,
+      "\\\\localhost\\d$\\site-out",
+      "//localhost/d$/site-out",
+    ]) {
+      const checked = validateOutDir(repo, bad);
+      expect(checked.ok, bad).toBe(false);
+      expect(run(["--out", bad], { DRAFT_PREP_DATA_DIR: dataDir }).status, bad).toBe(1);
     }
-  }, 120_000);
+
+    if (process.platform === "win32") {
+      // Trailing-dot and trailing-space aliases on Windows are refused.
+      for (const bad of [`${repo}.`, path.join(`${repo}.`, "docs", "site"), `${repo} `, path.join(`${repo} `, "out")]) {
+        const checked = validateOutDir(repo, bad);
+        expect(checked.ok, bad).toBe(false);
+        expect(run(["--out", bad], { DRAFT_PREP_DATA_DIR: dataDir }).status, bad).toBe(1);
+      }
+
+      // Real junction outside the repo pointing into the repo (and a relative --out run from that junction cwd).
+      const junctionToRepo = path.join(work, "repo-junction");
+      const junctionToDocs = path.join(work, "docs-junction");
+      const fakeRepo = path.join(work, "fake-repo");
+      const fakeSrc = path.join(fakeRepo, "src");
+      const fakeSiteDist = path.join(fakeRepo, "site-dist");
+      mkdirSync(fakeSrc, { recursive: true });
+      symlinkSync(repo, junctionToRepo, "junction");
+      symlinkSync(path.join(repo, "docs"), junctionToDocs, "junction");
+      symlinkSync(fakeSrc, fakeSiteDist, "junction");
+      try {
+        expect(validateOutDir(repo, junctionToRepo).ok).toBe(false);
+        expect(validateOutDir(repo, path.join(junctionToRepo, "new-dir")).ok).toBe(false);
+        expect(validateOutDir(repo, path.join(junctionToDocs, "site")).ok).toBe(false);
+        expect(validateOutDir(repo, "docs/site", junctionToRepo).ok).toBe(false);
+        expect(validateOutDir(repo, "site-dist", junctionToRepo).ok).toBe(true);
+
+        // End-to-end CLI invocation from the junction cwd with a relative --out must fail without creating files.
+        const cliFromJunction = run(["--out", "docs/site"], { DRAFT_PREP_DATA_DIR: dataDir }, junctionToRepo);
+        expect(cliFromJunction.status).toBe(1);
+        expect(cliFromJunction.output).toContain("site-dist/");
+        expect(existsSync(path.join(repo, "docs", "site"))).toBe(false);
+
+        // A site-dist that is itself a junction to elsewhere inside a repo must be refused after canonicalising.
+        expect(validateOutDir(fakeRepo, fakeSiteDist).ok).toBe(false);
+        expect(validateOutDir(fakeRepo, path.join(fakeSiteDist, "sub")).ok).toBe(false);
+      } finally {
+        for (const link of [junctionToRepo, junctionToDocs, fakeSiteDist]) {
+          try {
+            unlinkSync(link);
+          } catch {
+            rmSync(link, { recursive: false, force: true });
+          }
+        }
+      }
+    }
+  });
 
   it("writes the app, the two data files and the three notices, and nothing else; the notices tell where the games come from", () => {
     const out = path.join(work, "site");

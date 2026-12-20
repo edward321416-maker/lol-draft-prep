@@ -24,6 +24,7 @@ import { describeCoverage } from "../src/data/coverage.ts";
 import { en } from "../src/i18n/en.ts";
 import { loadLocalGames } from "../server/localData.ts";
 import { loadNotices } from "./notices.mjs";
+import { validateOutDir } from "./out-guard.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const usage =
@@ -53,34 +54,13 @@ if (!dataEnv) fail(`DRAFT_PREP_DATA_DIR is not set. The site is built from your 
 const dataDir = path.resolve(dataEnv);
 const base = option(args, "--base") ?? "/lol-draft-prep/";
 if (!/^\/([\w.-]+\/)*$/.test(base)) fail(`--base must start and end with "/" (for example /lol-draft-prep/), got ${base}`);
-const outDir = path.resolve(option(args, "--out") ?? path.join(repo, "site-dist"));
+const rawOut = option(args, "--out") ?? path.join(repo, "site-dist");
 const allowSkipped = args.includes("--allow-skipped");
 
-// Always guard --out against the repository tree, whether or not the folder exists yet (case-insensitively on Windows).
-// Only paths outside the repository, or <repo>/site-dist (ignored by git) and subfolders under it, are allowed.
-function checkOutDir(repoDir, targetDir) {
-  const norm = (value) => (process.platform === "win32" ? path.resolve(value).toLowerCase() : path.resolve(value));
-  const repoNorm = norm(repoDir);
-  const outNorm = norm(targetDir);
-  const isOutside = (rel) => rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
-
-  const relFromRepo = path.relative(repoNorm, outNorm);
-  const relToRepo = path.relative(outNorm, repoNorm);
-
-  if (relFromRepo === "" || !isOutside(relToRepo)) {
-    return "--out must not be the repository or one of its parents.";
-  }
-  if (!isOutside(relFromRepo)) {
-    const inSiteDist = relFromRepo === "site-dist" || relFromRepo.startsWith(`site-dist${path.sep}`);
-    if (!inSiteDist) {
-      return `--out must be outside the repository or under site-dist/ (got ${targetDir}). Derived game data must not be written into the repository tree.`;
-    }
-  }
-  return null;
-}
-
-const outProblem = checkOutDir(repo, outDir);
-if (outProblem) fail(outProblem);
+// Always guard --out against the repository tree using canonical real paths before touching disk.
+const checked = validateOutDir(repo, rawOut);
+if (!checked.ok) fail(checked.error);
+const outDir = checked.outDir;
 
 // An existing folder is emptied by the build, so it has to be empty or an earlier site of this script.
 if (existsSync(outDir)) {
