@@ -21,6 +21,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describeCoverage } from "../src/data/coverage.ts";
+import { inferProvider } from "../src/data/provider.ts";
 import { en } from "../src/i18n/en.ts";
 import { loadLocalGames } from "../server/localData.ts";
 import { loadNotices } from "./notices.mjs";
@@ -99,7 +100,7 @@ const sitePlugin = {
   generateBundle() {
     const notices = loadNotices(repo, { includeVitePreload: true, dataSource: { kind: "grid", coverage: coveragePhrase } });
     const emit = (fileName, source) => this.emitFile({ type: "asset", fileName, source });
-    emit("api/source.json", JSON.stringify({ kind: "local", games: loaded.games.length, skipped: loaded.skipped, coverage }));
+    emit("api/source.json", JSON.stringify({ kind: "local", games: loaded.games.length, skipped: loaded.skipped, coverage, provider: inferProvider(loaded.games) }));
     emit("api/games.json", JSON.stringify({ games: loaded.games, skipped: loaded.skipped }));
     emit("LICENSE", `${notices.projectLicense}\n`);
     emit("THIRD-PARTY-NOTICES.txt", `${notices.thirdPartyNotices}\n`);

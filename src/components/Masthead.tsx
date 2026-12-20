@@ -18,9 +18,9 @@ export function Masthead({ source }: { source: GameSource | null }) {
             <span className="sample-label" title={source.virtual ? t.source.virtualHint : undefined}>
               {source.virtual
                 ? t.source.virtual
-                : source.counts
-                  ? t.source.localDetail(source.counts.games, source.counts.skipped)
-                  : t.source.local}
+                : source.provider === "grid"
+                  ? source.counts ? t.source.localDetail(source.counts.games, source.counts.skipped) : t.source.local
+                  : source.counts ? t.source.otherLocalDetail(source.counts.games, source.counts.skipped) : t.source.otherLocal}
             </span>
           )}
           <button

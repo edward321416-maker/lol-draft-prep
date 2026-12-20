@@ -10,7 +10,7 @@ import { Masthead } from "./Masthead.tsx";
 
 // The masthead's source label and the footer's "Screen scope and image sources" in both modes (virtual and real data) and both locales.
 const coverage: Coverage = { leagues: ["LCK", "LEC", "LTA North"], teams: 31, patchFrom: "15.1", patchTo: "16.17" };
-const real = (games = 1694, skipped = 0, covers: Coverage | null = coverage) => createLocalSource(games, skipped, undefined, covers ?? undefined);
+const real = (games = 1694, skipped = 0, covers: Coverage | null = coverage) => createLocalSource(games, skipped, undefined, covers ?? undefined, "grid");
 
 function render(locale: Locale, source: GameSource | null, part: "masthead" | "footer") {
   vi.stubGlobal("window", { localStorage: { getItem: () => locale, setItem: () => undefined } });
@@ -41,10 +41,10 @@ describe("the masthead's source label", () => {
     expect(label(render("ko", real(1694, 3), "masthead"))).toBe("GRID 데이터 · 1694세트, 3건 제외");
   });
 
-  it("never says local data any more, and says nothing before the source is known", () => {
+  it("uses local data for an unlabelled source, and says nothing before the source is known", () => {
     for (const locale of ["en", "ko"] as const) {
-      const html = render(locale, real(), "masthead");
-      expect(html).not.toMatch(/Local data|로컬 데이터/);
+      const html = render(locale, createLocalSource(1694, 0), "masthead");
+      expect(html).toContain(locale === "en" ? "Local data" : "로컬 데이터");
       expect(render(locale, null, "masthead")).not.toContain("sample-label");
     }
   });

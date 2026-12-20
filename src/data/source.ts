@@ -2,6 +2,7 @@ import { OFFLINE_DEMO } from "../demo.ts";
 import type { GameRecord } from "../model/game-record.ts";
 import { parseCoverage, type Coverage } from "./coverage.ts";
 import { fixtureGames } from "./fixtures/games.ts";
+import { parseProvider } from "./provider.ts";
 
 declare const __STATIC_DATA__: boolean | undefined;
 
@@ -27,6 +28,8 @@ export interface GameSource {
   readonly counts?: { games: number; skipped: number };
   /** Local source only: which leagues, teams and patches the games cover (for the footer). Absent when the server did not say. */
   readonly coverage?: Coverage;
+  /** Local source only: the provider named by the records, when known. */
+  readonly provider?: string;
   loadGames(): Promise<GameRecord[]>;
 }
 
@@ -42,12 +45,13 @@ export function createFixtureSource(games: readonly GameRecord[] = fixtureGames)
 type Fetch = (input: string) => Promise<Pick<Response, "ok" | "status" | "json">>;
 
 /** Reads derived records through the dev-server endpoint (see server/vitePlugin.ts). */
-export function createLocalSource(count: number, skipped: number, fetchJson: Fetch = fetch, coverage?: Coverage): GameSource {
+export function createLocalSource(count: number, skipped: number, fetchJson: Fetch = fetch, coverage?: Coverage, provider?: string): GameSource {
   return {
     kind: "local",
     virtual: false,
     counts: { games: count, skipped },
     ...(coverage ? { coverage } : {}),
+    ...(provider ? { provider } : {}),
     async loadGames() {
       const response = await fetchJson(dataUrl("games"));
       if (!response.ok) throw new Error(`Local data endpoint answered ${response.status}`);
@@ -67,8 +71,8 @@ export async function chooseSource(fetchJson: Fetch = fetch): Promise<GameSource
   try {
     const response = await fetchJson(dataUrl("source"));
     if (response.ok) {
-      const body = (await response.json()) as { kind?: string; games?: number; skipped?: number; coverage?: unknown };
-      if (body.kind === "local") return createLocalSource(body.games ?? 0, body.skipped ?? 0, fetchJson, parseCoverage(body.coverage));
+      const body = (await response.json()) as { kind?: string; games?: number; skipped?: number; coverage?: unknown; provider?: unknown };
+      if (body.kind === "local") return createLocalSource(body.games ?? 0, body.skipped ?? 0, fetchJson, parseCoverage(body.coverage), parseProvider(body.provider));
     }
   } catch {
     // No endpoint: use the fixtures.

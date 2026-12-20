@@ -17,6 +17,8 @@ export const ko: Messages = {
     virtual: "가상 데이터",
     local: "GRID 데이터",
     localDetail: (games, skipped) => `GRID 데이터 · ${games}세트${skipped > 0 ? `, ${skipped}건 제외` : ""}`,
+    otherLocal: "로컬 데이터",
+    otherLocalDetail: (games, skipped) => `로컬 데이터 · ${games}세트${skipped > 0 ? `, ${skipped}건 제외` : ""}`,
     virtualHint: "팀, 리그, 경기는 모두 데모용으로 만든 가상 자료예요.",
   },
   language: { label: "언어", switchTo: "English" },
@@ -578,6 +580,8 @@ export const ko: Messages = {
       `리그 ${coverage.leagues.length}개(${coverage.leagues.join(", ")}), 팀 ${coverage.teams}개, ${coverage.patchFrom === coverage.patchTo ? `패치 ${coverage.patchFrom}` : `패치 ${coverage.patchFrom}~${coverage.patchTo}`}`,
     gridSourcesBody: (version, coverage) =>
       `챔피언 초상화와 지도는 Riot Games Data Dragon ${version} 이미지이며 권리는 Riot Games에 있어요. 팀, 경기, 위치는 Cloud9 x JetBrains 해커톤 참가자에게 제공된 GRID e스포츠 데이터에서 왔어요.${coverage ? ` 범위: ${coverage}.` : ""} GRID 원본 파일은 공개하지 않아요. 이 화면은 지난 경기로 밴픽을 준비하도록 돕는 것이고, 리플레이나 경기 분석이 아니에요.`,
+    localSourcesBody: (version, coverage) =>
+      `챔피언 초상화와 지도는 Riot Games Data Dragon ${version} 이미지이며 권리는 Riot Games에 있어요. 팀, 경기, 위치는 이 컴퓨터의 로컬 데이터 폴더에서 읽으며 제공자는 명시되지 않았어요.${coverage ? ` 범위: ${coverage}.` : ""} 이 화면은 지난 경기로 밴픽을 준비하도록 돕는 것이고, 리플레이나 경기 분석이 아니에요.`,
     demoNote: "오프라인 데모: 이 파일 하나에 앱과 가상 경기가 들어 있어요. 어디로도 전송하지 않고, 메모는 이 브라우저에 별도 이름으로만 저장돼요.",
   },
 };
