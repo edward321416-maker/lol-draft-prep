@@ -1,0 +1,10 @@
+Riot Games Data Dragon asset rights notice (separate from the code MIT license)
+
+Champion portraits, champion names, and the Summoner's Rift minimap come from Riot Games Data Dragon 16.20.1.
+The rights to these assets belong to Riot Games; they are NOT covered by the MIT license of this project's code.
+They are shown only to identify champions and the map.
+The teams, games and positions in this build come from GRID esports data provided to Cloud9 x JetBrains hackathon participants. Coverage: 5 leagues (LCK, LEC, LTA Cross-Conference, LTA South, North America), 44 teams, patches 15.1 to 16.17. The raw GRID files are not published.
+
+Cloud9 Draft Prep isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+
+Cloud9 Draft Prep was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
