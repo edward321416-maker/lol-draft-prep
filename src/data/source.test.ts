@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixtureGames } from "./fixtures/games.ts";
-import { chooseSource, createFixtureSource } from "./source.ts";
+import { chooseSource, createFixtureSource, dataUrl } from "./source.ts";
 
 const answer = (body: unknown, ok = true, status = 200) => () =>
   Promise.resolve({ ok, status, json: () => Promise.resolve(body) });
@@ -46,5 +46,22 @@ describe("game sources", () => {
       url === "/api/source" ? answer({ kind: "local", games: 1, skipped: 0 })() : answer({}, false, 500)();
     const source = await chooseSource(fetchJson);
     await expect(source.loadGames()).rejects.toThrow(/500/);
+  });
+
+  it("carries what the games cover from the endpoint to the source, and ignores a coverage that is malformed", async () => {
+    const coverage = { leagues: ["LCK", "LEC"], teams: 12, patchFrom: "15.1", patchTo: "16.2" };
+    const withCoverage = await chooseSource(answer({ kind: "local", games: 5, skipped: 0, coverage }));
+    expect(withCoverage.coverage).toEqual(coverage);
+    const malformed = await chooseSource(answer({ kind: "local", games: 5, skipped: 0, coverage: { leagues: "LCK" } }));
+    expect(malformed.kind).toBe("local");
+    expect(malformed.coverage).toBeUndefined();
+    const without = await chooseSource(answer({ kind: "local", games: 5, skipped: 0 }));
+    expect(without.coverage).toBeUndefined();
+    expect(createFixtureSource().coverage).toBeUndefined();
+  });
+
+  it("asks the dev server routes unless it is the static site build", () => {
+    expect(dataUrl("source")).toBe("/api/source");
+    expect(dataUrl("games")).toBe("/api/games");
   });
 });

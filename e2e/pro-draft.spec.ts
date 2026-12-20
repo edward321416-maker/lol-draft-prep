@@ -39,6 +39,23 @@ test("the practice is one click from the top of the board, and the free review i
   await expect(page.locator(".board-center")).toBeVisible();
 });
 
+test("the practice page ends at the footer: the champion list leaves no blank scroll space below it", async ({ page }) => {
+  // The tiles hold visually hidden text (their status and reasons) that is positioned absolutely; the scrolling list has to contain it.
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await openPro(page, "en");
+    await expect(page.locator(".pro-chooser .tile").first()).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const footer = document.querySelector(".site-footer")!.getBoundingClientRect();
+      return document.documentElement.scrollHeight - (footer.bottom + window.scrollY);
+    });
+    expect(gap, `${size.width}x${size.height}: blank scroll space below the footer`).toBeLessThanOrEqual(2);
+    // The list still scrolls inside its own box.
+    const scrolls = await page.locator(".pro-chooser .tiles").evaluate((list) => list.scrollHeight > list.clientHeight);
+    expect(scrolls, "the list of champions scrolls inside its box").toBe(true);
+  }
+});
+
 for (const setup of setups) {
   test(`twenty turns in the pro order with our team on ${setup.side} picking ${setup.order}`, async ({ page }) => {
     await openPro(page, "en", setup);

@@ -149,7 +149,8 @@ You can also put the line in an untracked `.env` file (see `.env.example`). When
 - The folder holds `.json` files (subfolders are read too). A file is either one game record or an array of records.
 - Records are validated against [`schema/game-record.schema.json`](schema/game-record.schema.json) when the server reads them. Invalid records and repeated game ids are skipped; the header shows how many, and the server console says why.
 - The folder is read on every request, so a re-exported file shows up after a page reload.
-- The server exposes `GET /api/source` and `GET /api/games`; a static build without that server falls back to the fixtures.
+- The server exposes `GET /api/source` (the kind, the counts and what the games cover: leagues, teams and the patch range) and `GET /api/games`; a plain static build without that server falls back to the fixtures. To publish a static site on real data, see "Build a static real-data site" below.
+- With real data the header reads "GRID data · N games" and the footer says the teams, games and positions come from GRID esports data provided to Cloud9 x JetBrains hackathon participants, with what they cover (leagues and patch range; the records carry no split) and that the raw GRID files are not published. With the virtual games both say the data is virtual.
 - To see what a folder looks like, run `npm run fixtures:export -- <folder>` and point the variable at it.
 
 What the screen does with a real, many-team data set:
@@ -162,13 +163,26 @@ What the screen does with a real, many-team data set:
 
 `npm run local:report` and `npm run local:shots` print or draw numbers from the local records. Their output stays on your machine: `local:shots` refuses to write inside this repository.
 
-Derived data, local recordings and generated outputs must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, real-data folders (`/data/`, `/derived/`, `/local-data/`, `/lol-derived/`, `/app-data/`), `.env` files, local video/replay files (except the synthetic test fixture `e2e/fixtures/synthetic-clock.webm`) and generated standalone `.html` files out of the repository.
+Derived data, local recordings and generated outputs must not be committed. `.gitignore` keeps `*.jsonl`, `*.zst`, real-data folders (`/data/`, `/derived/`, `/local-data/`, `/lol-derived/`, `/app-data/`), the static site output (`/site-dist/`), `.env` files, local video/replay files (except the synthetic test fixture `e2e/fixtures/synthetic-clock.webm`) and generated standalone `.html` files out of the repository.
 
 ### The game record
 
 Defined twice, kept in step by tests: TypeScript types in [`src/model/game-record.ts`](src/model/game-record.ts) and a JSON Schema (draft 2020-12) in [`schema/game-record.schema.json`](schema/game-record.schema.json) that a Python pipeline can validate against. [`schema/examples/virtual-game.example.json`](schema/examples/virtual-game.example.json) is a small invented record.
 
 One record is one game: game id and source ids, league, patch, game number in the series, both teams with their sides and champions by position, lane-assignment status per lane, the early-data coverage window (with an optional second from which movement is tracked), an optional `laneLeads` object (10:00 and 15:00 gold and level lead per lane, blue minus red, integers, null for lanes that are not confirmed), and the early events (game clock, lane and zone, participants by side and position, event type, and either observed positions or an explicit "no position").
+
+## Build a static real-data site
+
+```sh
+DRAFT_PREP_DATA_DIR=/path/to/lol-derived/app-data npm run build:site
+npm run serve:site                      # preview at http://127.0.0.1:4190/lol-draft-prep/
+```
+
+`npm run build:site` turns the derived records into a site any static host can serve (for example GitHub Pages under `/<repository>/`). `DRAFT_PREP_DATA_DIR` is required: the site is built from your records, never from the virtual games, and a `.env` file is not read. The script reads the folder with the app's own loader (the same schema validation as the dev server) and stops when no record is valid, or when any record had to be left out (`--allow-skipped` builds anyway). It then runs the production build with the data as two plain files, `api/source.json` and `api/games.json`, in place of the dev-server endpoints, and checks that the output holds only the app, those two files and the three notice files (`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `RIOT-NOTICE.txt`). The footer and `RIOT-NOTICE.txt` of such a site say the games come from GRID data and that the raw GRID files are not published.
+
+- Output goes to `site-dist/` (ignored by git); `--out <folder>` chooses another one. An existing folder is replaced only when it is empty or an earlier site of this script.
+- `--base /name/` sets the public sub-path (default `/lol-draft-prep/`). `npm run serve:site -- <folder> --base /name/` serves a folder under it and counts requests outside it (`GET /__stats`), which is how a root-absolute URL would show up.
+- The output holds the derived game records in full. Anyone who can open the site can download them. Whether and where to publish is a separate decision; nothing here deploys, commits or uploads, and no CI job runs it.
 
 ## Project layout
 
@@ -186,7 +200,7 @@ src/i18n/       all UI strings (en, ko)
 server/         local-data endpoint for the dev and preview servers
 schema/         JSON Schema and an example record
 e2e/            Playwright flow, screen checks, the offline-demo test and the screenshot script
-scripts/        local reports, the offline demo's build, scan and verification
+scripts/        local reports, the offline demo's build, scan and verification, the static real-data site's build and preview server
 ```
 
 ## Offline demo

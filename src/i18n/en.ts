@@ -3,6 +3,8 @@
  * To add a locale, copy this object, translate it, and register it in index.tsx.
  * Strings that need numbers or names are small functions.
  */
+import type { Coverage } from "../data/coverage";
+
 export const en = {
   appName: "Cloud9 Draft Prep",
   pageTitle: "Lane scouting",
@@ -17,9 +19,9 @@ export const en = {
 
   source: {
     virtual: "Virtual data",
-    local: "Local data",
+    local: "GRID data",
     localDetail: (games: number, skipped: number) =>
-      `Local data · ${games} ${games === 1 ? "game" : "games"}${skipped > 0 ? `, ${skipped} skipped` : ""}`,
+      `GRID data · ${games} ${games === 1 ? "game" : "games"}${skipped > 0 ? `, ${skipped} skipped` : ""}`,
     virtualHint: "Teams, leagues and games are invented for this demo.",
   },
   language: { label: "Language", switchTo: "한국어" },
@@ -590,6 +592,15 @@ export const en = {
     sourcesTitle: "Screen scope and image sources",
     sourcesBody: (version: string) =>
       `Champion portraits and the map are Riot Games Data Dragon ${version} images; the rights belong to Riot Games. The teams, games and positions are virtual. These screens help prepare a draft from past games; they are not a replay and not a game analysis.`,
+    /** Before the games are loaded (or when they could not be): the same notice without saying where the games come from. */
+    sourcesBodyPending: (version: string) =>
+      `Champion portraits and the map are Riot Games Data Dragon ${version} images; the rights belong to Riot Games. These screens help prepare a draft from past games; they are not a replay and not a game analysis.`,
+    /** What the loaded games cover, from the data itself (leagues and patches; the records carry no split). */
+    coverage: (coverage: Coverage) =>
+      `${coverage.leagues.length} ${coverage.leagues.length === 1 ? "league" : "leagues"} (${coverage.leagues.join(", ")}), ${coverage.teams} ${coverage.teams === 1 ? "team" : "teams"}, ${coverage.patchFrom === coverage.patchTo ? `patch ${coverage.patchFrom}` : `patches ${coverage.patchFrom} to ${coverage.patchTo}`}`,
+    /** The same notice when real data is loaded: the games come from GRID, and the raw GRID files are not published. */
+    gridSourcesBody: (version: string, coverage: string) =>
+      `Champion portraits and the map are Riot Games Data Dragon ${version} images; the rights belong to Riot Games. The teams, games and positions come from GRID esports data provided to Cloud9 x JetBrains hackathon participants.${coverage ? ` Coverage: ${coverage}.` : ""} The raw GRID files are not published. These screens help prepare a draft from past games; they are not a replay and not a game analysis.`,
     demoNote:
       "Offline demo: this one file holds the app and the virtual games. It sends nothing anywhere; memos stay in this browser under a name of their own.",
   },

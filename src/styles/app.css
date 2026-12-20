@@ -726,7 +726,9 @@ button.pick-main:hover { background: #172b40; }
 .workspace[data-practice="true"] { padding-top: 8px; }
 .workspace[data-practice="true"] .page-title { margin-bottom: 6px; }
 .pro-board { gap: 6px; grid-template-columns: minmax(0, 1fr); }
-.pro-chooser .tiles { max-height: 360px; overflow: auto; padding: 4px; margin-block: -4px; align-content: start; }
+/* The scroller is positioned so the absolutely placed .visually-hidden spans inside each tile (status and reasons) stay inside it.
+   Without this they escape its overflow clip and stretch the page by about two thousand pixels of blank scroll below the footer. */
+.pro-chooser .tiles { position: relative; max-height: 360px; overflow: auto; padding: 4px; margin-block: -4px; align-content: start; }
 .pro-chooser .tile-status { overflow-wrap: anywhere; max-width: 100%; }
 .pro-chooser .tile[data-status="locked"] .tile-status { color: var(--lav); }
 .series-bar, .series-counts, .series-formats, .series-games, .review-banner, .series-end, .series-dialog header {

@@ -1,6 +1,7 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { MAP_URL } from "../champions/portraits";
 import { useChampionName, useI18n } from "../i18n";
-import { spreadMarkers } from "../logic/markers";
+import { markerBounds, spreadMarkers } from "../logic/markers";
 import { formatClock, type Scene } from "../logic/scenes";
 import { roster, viewPoint, zoomView } from "../logic/sceneFocus";
 import type { GameRecord, Lane, Side } from "../model/game-record";
@@ -8,6 +9,26 @@ import { Face } from "./Face";
 
 /** How closely the map is looked at when the coach asks for the fight: the part in view is a little over a third of the map. */
 export const ZOOM_FACTOR = 2.4;
+
+/** The map's width until it has been measured (and where nothing can be measured). */
+const DEFAULT_MAP_WIDTH = 640;
+
+/** The map's width in pixels, kept up to date, so that labels can be kept inside it whatever the screen. */
+function useMapWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_MAP_WIDTH);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setWidth(node.clientWidth || DEFAULT_MAP_WIDTH);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, []);
+  return { ref, width };
+}
 
 /**
  * The players recorded at the moment of the open scene, on the Summoner's Rift minimap. Only recorded positions are
@@ -39,6 +60,7 @@ export function MatchMap({
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
+  const { ref, width } = useMapWidth();
   const event = scene?.event;
   const entries = roster(game, scene, opponentSide, lane);
   const observed = entries.filter((entry) => entry.observed);
@@ -52,7 +74,12 @@ export function MatchMap({
     return point ? [{ entry, ...point }] : [];
   });
   const outside = observed.length - inView.length;
-  const placed = spreadMarkers(inView.map(({ entry, x, y }) => ({ id: entry.key, x, y })));
+  // Portraits stay where their labels, the key, the clock and the notes along the edges leave room for them.
+  const placed = spreadMarkers(
+    inView.map(({ entry, x, y }) => ({ id: entry.key, x, y })),
+    undefined,
+    markerBounds(width, view.zoom > 1),
+  );
   const placement = new Map(placed.map((marker) => [marker.id, marker]));
   // Everyone observed is drawn; the ones named in the event are drawn in full and last, so they are on top.
   const ordered = [...inView].sort((a, b) => Number(a.entry.inEvent) - Number(b.entry.inEvent));
@@ -82,6 +109,7 @@ export function MatchMap({
 
   return (
     <div
+      ref={ref}
       className={`map${view.zoom > 1 ? " zoomed" : ""}${highlight ? " has-highlight" : ""}`}
       data-testid="match-map"
       data-zoom={view.zoom}

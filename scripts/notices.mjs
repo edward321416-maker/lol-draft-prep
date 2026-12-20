@@ -38,7 +38,22 @@ function assertHtmlCommentSafe(label, text) {
   }
 }
 
-export function loadNotices(repoDir, { includeVitePreload = false } = {}) {
+/**
+ * What the Riot notice says about the games. By default the games are the repository's virtual fixtures. A build that
+ * ships real data (`npm run build:site`) passes `dataSource: { kind: "grid", coverage }` and says where the games come from instead.
+ */
+function dataSourceLines(dataSource) {
+  if (dataSource?.kind === "grid") {
+    const coverage = typeof dataSource.coverage === "string" ? dataSource.coverage.trim() : "";
+    return [
+      "They are shown only to identify champions and the map.",
+      `The teams, games and positions in this build come from GRID esports data provided to Cloud9 x JetBrains hackathon participants.${coverage ? ` Coverage: ${coverage}.` : ""} The raw GRID files are not published.`,
+    ];
+  }
+  return ["They are shown only to identify champions and the map with virtual games."];
+}
+
+export function loadNotices(repoDir, { includeVitePreload = false, dataSource } = {}) {
   const projectLicense = readFileSync(path.join(repoDir, "LICENSE"), "utf8").trim();
   const ddragonVersion = extractExportedString(path.join(repoDir, "src", "champions", "catalog.ts"), "DDRAGON_VERSION");
   const legalFile = path.join(repoDir, "src", "legal.ts");
@@ -79,7 +94,7 @@ export function loadNotices(repoDir, { includeVitePreload = false } = {}) {
     "",
     `Champion portraits, champion names, and the Summoner's Rift minimap come from Riot Games Data Dragon ${ddragonVersion}.`,
     "The rights to these assets belong to Riot Games; they are NOT covered by the MIT license of this project's code.",
-    "They are shown only to identify champions and the map with virtual games.",
+    ...dataSourceLines(dataSource),
     "",
     riotDisclaimer,
     "",

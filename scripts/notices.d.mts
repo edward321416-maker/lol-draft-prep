@@ -6,8 +6,16 @@ export interface PackageNoticeMeta {
   license: string;
 }
 
+/** Where the games of the build come from. Left out, the games are the repository's virtual fixtures. */
+export interface GridDataSource {
+  kind: "grid";
+  /** What the games cover, as one English phrase (see en.footer.coverage); may be empty. */
+  coverage?: string;
+}
+
 export interface LoadNoticesOptions {
   includeVitePreload?: boolean;
+  dataSource?: GridDataSource;
 }
 
 export interface ShippedNotices {

@@ -43,6 +43,8 @@
 # Dependencies and build output
 node_modules/
 dist/
+# The static real-data site (npm run build:site) holds the derived game records; never commit it.
+/site-dist/
 coverage/
 playwright-report/
 test-results/

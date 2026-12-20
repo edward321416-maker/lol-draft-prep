@@ -63,6 +63,35 @@ describe("required texts", () => {
   });
 });
 
+describe("the Riot notice and where the games come from", () => {
+  const coverage = en.footer.coverage({ leagues: ["LCK", "LEC"], teams: 12, patchFrom: "15.1", patchTo: "16.2" });
+
+  it("says the games are virtual for the default build", () => {
+    const notice = loadNotices(repoDir, { includeVitePreload: true }).riotNotice;
+    expect(notice).toContain("They are shown only to identify champions and the map with virtual games.");
+    expect(notice).not.toContain("GRID");
+  });
+
+  it("says the games come from GRID, what they cover and that the raw files are not published, for a real-data build", () => {
+    const notice = loadNotices(repoDir, { includeVitePreload: true, dataSource: { kind: "grid", coverage } }).riotNotice;
+    expect(notice).toContain("They are shown only to identify champions and the map.");
+    expect(notice).toContain("The teams, games and positions in this build come from GRID esports data provided to Cloud9 x JetBrains hackathon participants.");
+    expect(notice).toContain("Coverage: 2 leagues (LCK, LEC), 12 teams, patches 15.1 to 16.2.");
+    expect(notice).toContain("The raw GRID files are not published.");
+    expect(notice).not.toMatch(/virtual/i);
+    // The Riot sentences stay as they were.
+    expect(notice).toContain("NOT covered by the MIT license");
+    expect(notice).toContain(RIOT_NOTICE);
+    expect(notice).toContain(RIOT_LEGAL_JIBBER_JABBER);
+  });
+
+  it("leaves the coverage out when there is none", () => {
+    const notice = loadNotices(repoDir, { dataSource: { kind: "grid" } }).riotNotice;
+    expect(notice).toContain("hackathon participants. The raw GRID files are not published.");
+    expect(notice).not.toContain("Coverage:");
+  });
+});
+
 describe("locales", () => {
   function shape(value: unknown): unknown {
     if (typeof value === "function") return "function";
