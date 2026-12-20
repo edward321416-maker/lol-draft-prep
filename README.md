@@ -149,8 +149,8 @@ You can also put the line in an untracked `.env` file (see `.env.example`). When
 - The folder holds `.json` files (subfolders are read too). A file is either one game record or an array of records.
 - Records are validated against [`schema/game-record.schema.json`](schema/game-record.schema.json) when the server reads them. Invalid records and repeated game ids are skipped; the header shows how many, and the server console says why.
 - The folder is read on every request, so a re-exported file shows up after a page reload.
-- The server exposes `GET /api/source` (the kind, the counts and what the games cover: leagues, teams and the patch range) and `GET /api/games`; a plain static build without that server falls back to the fixtures. To publish a static site on real data, see "Build a static real-data site" below.
-- With real data the header reads "GRID data · N games" and the footer says the teams, games and positions come from GRID esports data provided to Cloud9 x JetBrains hackathon participants, with what they cover (leagues and patch range; the records carry no split) and that the raw GRID files are not published. With the virtual games both say the data is virtual.
+- The server exposes `GET /api/source` (the kind, the counts and what the games cover: leagues, teams and the patch range) and `GET /api/games`; a plain static build without that server uses the fixtures quietly. When the server does answer but with an error (for example a data folder that is missing or unreadable), or the static real-data site cannot read its own `api/source.json`, the app still shows the fixtures but says so: a notice under the header and one warning in the browser console (the console line may name the folder; the screen does not). To publish a static site on real data, see "Build a static real-data site" below.
+- When every record says it comes from GRID (`source.provider` is `grid`; the endpoint passes it on as `provider`) the header reads "GRID data · N games" and the footer says the teams, games and positions come from GRID esports data provided to Cloud9 x JetBrains hackathon participants, with what they cover (leagues and patch range; the records carry no split) and that the raw GRID files are not published. Records from any other provider, or from several, read "Local data · N games" and the footer says the games are read from a local data folder and that the provider is not stated. With the virtual games both say the data is virtual.
 - To see what a folder looks like, run `npm run fixtures:export -- <folder>` and point the variable at it.
 
 What the screen does with a real, many-team data set:
@@ -178,10 +178,10 @@ DRAFT_PREP_DATA_DIR=/path/to/lol-derived/app-data npm run build:site
 npm run serve:site                      # preview at http://127.0.0.1:4190/lol-draft-prep/
 ```
 
-`npm run build:site` turns the derived records into a site any static host can serve (for example GitHub Pages under `/<repository>/`). `DRAFT_PREP_DATA_DIR` is required: the site is built from your records, never from the virtual games, and a `.env` file is not read. The script reads the folder with the app's own loader (the same schema validation as the dev server) and stops when no record is valid, or when any record had to be left out (`--allow-skipped` builds anyway). It then runs the production build with the data as two plain files, `api/source.json` and `api/games.json`, in place of the dev-server endpoints, and checks that the output holds only the app, those two files and the three notice files (`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `RIOT-NOTICE.txt`). The footer and `RIOT-NOTICE.txt` of such a site say the games come from GRID data and that the raw GRID files are not published.
+`npm run build:site` turns the derived records into a site any static host can serve (for example GitHub Pages under `/<repository>/`). `DRAFT_PREP_DATA_DIR` is required: the site is built from your records, never from the virtual games, and a `.env` file is not read. The script reads the folder with the app's own loader (the same schema validation as the dev server) and stops when no record is valid, or when any record had to be left out (`--allow-skipped` builds anyway). It then runs the production build with the data as two plain files, `api/source.json` and `api/games.json`, in place of the dev-server endpoints, and checks that the output holds only the app, those two files and the three notice files (`LICENSE`, `THIRD-PARTY-NOTICES.txt`, `RIOT-NOTICE.txt`). `RIOT-NOTICE.txt` of such a site says the games come from GRID data and that the raw GRID files are not published; the header and the footer say so only when the records' `source.provider` is `grid` (`api/source.json` carries it as `provider`), and read "Local data" otherwise.
 
 - Output goes to `site-dist/` (ignored by git); `--out <folder>` chooses another one. An existing folder is replaced only when it is empty or an earlier site of this script.
-- `--base /name/` sets the public sub-path (default `/lol-draft-prep/`). `npm run serve:site -- <folder> --base /name/` serves a folder under it and counts requests outside it (`GET /__stats`), which is how a root-absolute URL would show up.
+- `--base /name/` sets the public sub-path (default `/lol-draft-prep/`). `npm run serve:site -- <folder> --base /name/` serves a folder under it and counts requests outside it (`GET /__stats`), which is how a root-absolute URL would show up. An unknown flag, a flag without its value, a bad `--port` or `--base`, or a second folder stops it with a message and exit code 1 before anything is served.
 - The output holds the derived game records in full. Anyone who can open the site can download them. Whether and where to publish is a separate decision; nothing here deploys, commits or uploads, and no CI job runs it.
 
 ## Project layout
@@ -228,10 +228,21 @@ The earlier three-layout comparison (`docs/design-candidates/`) is kept as a rec
 
 ## Built with JetBrains Junie
 
-Junie CLI wrote an independent test file for the jungler window ([`src/logic/window.junie.test.ts`](src/logic/window.junie.test.ts)) and did a
-read-only review of the metric logic whose nine findings were fixed and pinned with tests ([`src/logic/review-fixes.test.ts`](src/logic/review-fixes.test.ts)).
-It worked on a copy of the pure logic and the virtual games only. What it was told, what it did, what it found, what was fixed and what the
-records do and do not prove are in [`docs/junie-usage.md`](docs/junie-usage.md); the standing rules for Junie in this project are in [`.junie/guidelines.md`](.junie/guidelines.md).
+JetBrains Junie CLI did three jobs on this project; what it was told, what it did, what Claude reviewed and changed, and the usage it reported
+are in [`docs/junie-usage.md`](docs/junie-usage.md), the prompts of the last job word for word in [`docs/junie-run3-prompts.md`](docs/junie-run3-prompts.md),
+and the standing rules for Junie in this project in [`.junie/guidelines.md`](.junie/guidelines.md).
+
+1. **Tests.** An independent test file for the jungler window ([`src/logic/window.junie.test.ts`](src/logic/window.junie.test.ts)).
+2. **Review.** A read-only review of the metric logic whose nine findings were fixed and pinned with tests ([`src/logic/review-fixes.test.ts`](src/logic/review-fixes.test.ts)).
+   Jobs 1 and 2 worked on a copy of the pure logic and the virtual games only.
+3. **Four small fixes in the app, with their tests** (Run 3, in a clean export of `main`, with a cleared environment and no MCP servers; Claude reviewed each diff and ran the checks):
+   the masthead and footer say "GRID data" only when the records say `grid` and "Local data" otherwise; a fallback to the virtual games is announced on the screen and
+   in the console instead of being silent; the highlighted player's name on a narrow Match Scene map gets room next to its neighbours; `npm run serve:site` stops on
+   arguments it does not know. A fifth, optional change (measuring the map less often) was written, found to flash one frame wrong on scene changes, and dropped.
+   Junie's files are named `*.junie.test.ts(x)` and `*.junie.spec.ts`. Review turned up two problems that Junie's own runs had not: the offline demo scan
+   rejected the first wording of the fallback notice, and two first-delivery tests used the wrong scratch folder or a fixed port; Junie fixed both.
+
+In none of the jobs did Junie see GRID data, derived data or the local data folder.
 
 ## License
 
