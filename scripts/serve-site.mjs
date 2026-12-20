@@ -11,16 +11,41 @@ import { fileURLToPath } from "node:url";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const value = (name) => {
-  const index = args.indexOf(name);
-  return index < 0 ? undefined : args[index + 1];
-};
-const positional = args.filter((arg, index) => !arg.startsWith("--") && !["--port", "--base"].includes(args[index - 1] ?? ""));
-const root = path.resolve(positional[0] ?? path.join(repo, "site-dist"));
-const port = Number(value("--port") ?? 4190);
-const base = value("--base") ?? "/lol-draft-prep/";
-if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be a port number");
-if (!/^\/([\w.-]+\/)*$/.test(base)) throw new Error(`--base must start and end with "/", got ${base}`);
+const usage = "Usage: npm run serve:site -- [<site folder, default site-dist>] [--port 4190] [--base /lol-draft-prep/]";
+
+function fail(message) {
+  console.error(`${message}\n${usage}`);
+  process.exit(1);
+}
+
+let folder;
+let port;
+let base;
+for (let index = 0; index < args.length; index += 1) {
+  const arg = args[index];
+  if (arg === "--port" || arg === "--base") {
+    const value = args[index + 1];
+    if (!value || value.startsWith("-")) fail(`${arg} needs a value.`);
+    index += 1;
+    if (arg === "--port") {
+      const number = Number(value);
+      if (!Number.isInteger(number) || number < 1 || number > 65535) fail(`--port must be a port number, got ${value}.`);
+      port ??= number;
+    } else {
+      if (!/^\/([\w.-]+\/)*$/.test(value)) fail(`--base must start and end with "/", got ${value}.`);
+      base ??= value;
+    }
+  } else if (arg.startsWith("-")) {
+    fail(`Unknown argument ${arg}.${arg.includes("=") ? " Put the value in the next argument." : ""}`);
+  } else if (folder !== undefined) {
+    fail(`Unexpected site folder ${arg}; only one site folder is allowed.`);
+  } else {
+    folder = arg;
+  }
+}
+const root = path.resolve(folder ?? path.join(repo, "site-dist"));
+port ??= 4190;
+base ??= "/lol-draft-prep/";
 
 const types = {
   ".html": "text/html; charset=utf-8",
