@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { MAP_URL } from "../champions/portraits";
 import { useChampionName, useI18n } from "../i18n";
-import { markerBounds, spreadMarkers } from "../logic/markers";
+import { LABELS_FROM_WIDTH, markerBounds, markerSpacing, spreadMarkers, type Overlay } from "../logic/markers";
 import { formatClock, type Scene } from "../logic/scenes";
 import { roster, viewPoint, zoomView } from "../logic/sceneFocus";
 import type { GameRecord, Lane, Side } from "../model/game-record";
@@ -13,21 +13,43 @@ export const ZOOM_FACTOR = 2.4;
 /** The map's width until it has been measured (and where nothing can be measured). */
 const DEFAULT_MAP_WIDTH = 640;
 
-/** The map's width in pixels, kept up to date, so that labels can be kept inside it whatever the screen. */
-function useMapWidth() {
+interface MapRoom extends Overlay {
+  width: number;
+}
+
+/** The map's width, and how far the key, the clock and the notes along its edges reach into it, in pixels, as drawn. */
+function measureRoom(node: HTMLElement): MapRoom {
+  const box = node.getBoundingClientRect();
+  let top = 0;
+  let bottom = 0;
+  for (const part of node.querySelectorAll(".map-key, .map-badge")) top = Math.max(top, part.getBoundingClientRect().bottom - box.top);
+  for (const part of node.querySelectorAll(".map-label, .map-zoom")) bottom = Math.max(bottom, box.bottom - part.getBoundingClientRect().top);
+  return { width: Math.round(box.width), top: Math.ceil(top), bottom: Math.ceil(bottom) };
+}
+
+/**
+ * Keeps the measured room up to date so that labels can be kept inside the map and clear of the key, the clock and the notes
+ * whatever the screen and the language (the notes wrap on a narrow map): measured after every render and when the map is
+ * resized. The state only changes when a number does, so this settles after one extra render.
+ */
+function useMapRoom() {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(DEFAULT_MAP_WIDTH);
-  useLayoutEffect(() => {
+  const [room, setRoom] = useState<MapRoom | null>(null);
+  const update = useCallback(() => {
     const node = ref.current;
     if (!node) return;
-    const measure = () => setWidth(node.clientWidth || DEFAULT_MAP_WIDTH);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const watcher = new ResizeObserver(measure);
+    const next = measureRoom(node);
+    setRoom((previous) => (previous && previous.width === next.width && previous.top === next.top && previous.bottom === next.bottom ? previous : next));
+  }, []);
+  useLayoutEffect(update);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const watcher = new ResizeObserver(update);
     watcher.observe(node);
     return () => watcher.disconnect();
-  }, []);
-  return { ref, width };
+  }, [update]);
+  return { ref, room };
 }
 
 /**
@@ -60,7 +82,7 @@ export function MatchMap({
 }) {
   const { t } = useI18n();
   const nameOf = useChampionName();
-  const { ref, width } = useMapWidth();
+  const { ref, room } = useMapRoom();
   const event = scene?.event;
   const entries = roster(game, scene, opponentSide, lane);
   const observed = entries.filter((entry) => entry.observed);
@@ -75,10 +97,13 @@ export function MatchMap({
   });
   const outside = observed.length - inView.length;
   // Portraits stay where their labels, the key, the clock and the notes along the edges leave room for them.
+  const mapWidth = room?.width || DEFAULT_MAP_WIDTH;
   const placed = spreadMarkers(
-    inView.map(({ entry, x, y }) => ({ id: entry.key, x, y })),
+    // The name is drawn under every portrait on a map wide enough for it, and under the jungler's on any map (see app.css).
+    inView.map(({ entry, x, y }) => ({ id: entry.key, x, y, labelled: mapWidth >= LABELS_FROM_WIDTH || entry.jungler })),
     undefined,
-    markerBounds(width, view.zoom > 1),
+    markerBounds(mapWidth, view.zoom > 1, room ?? undefined),
+    markerSpacing(mapWidth),
   );
   const placement = new Map(placed.map((marker) => [marker.id, marker]));
   // Everyone observed is drawn; the ones named in the event are drawn in full and last, so they are on top.
