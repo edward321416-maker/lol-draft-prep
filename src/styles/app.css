@@ -66,6 +66,7 @@ option { background: var(--hi); color: var(--fg); }
 .workspace[data-screen="scene"] .page-title { margin-bottom: 8px; }
 .status-line { width: min(var(--page-w), 100%); margin: 0 auto; padding: 32px; color: var(--dim); }
 .status-line.error { color: var(--red); }
+.status-line.source-fallback { padding-block: 12px; color: var(--amber); }
 
 /* The toolbar: what this screen asks, and the three conditions that every screen shares */
 .page-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 12px; }

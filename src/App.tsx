@@ -8,6 +8,7 @@ import { Masthead } from "./components/Masthead";
 import { RecordingProvider } from "./components/Recording";
 import { SceneScreen } from "./components/SceneScreen";
 import { ScreenNav } from "./components/ScreenNav";
+import { SourceFallback } from "./components/SourceFallback";
 import { chooseSource, type GameSource } from "./data/source";
 import { I18nProvider, useI18n } from "./i18n";
 import { championPool } from "./logic/candidates";
@@ -150,6 +151,7 @@ function Shell({ storage }: { storage: MemoStorage }) {
         {t.skipToContent}
       </a>
       <Masthead source={source} />
+      <SourceFallback source={source} />
       {load.status === "loading" && (
         <p className="status-line" role="status">
           {t.loading}
