@@ -83,6 +83,11 @@ const MARKER_HEIGHT = 64;
 /** Below this map width the stylesheet hides the labels (but the jungler's and a highlighted player's). */
 export const LABELS_FROM_WIDTH = 480;
 
+/** Whether the player's name needs label spacing under the portrait. */
+export function isMarkerLabelled(mapWidth: number, jungler: boolean, highlighted: boolean): boolean {
+  return mapWidth >= LABELS_FROM_WIDTH || jungler || highlighted;
+}
+
 /**
  * The spacing that keeps a label from being covered by the next marker's portrait or label: a label is wider than its
  * portrait, and a portrait with its label is taller than a portrait. It applies to a pair when either marker is `labelled`.

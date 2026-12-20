@@ -7,7 +7,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = "0";
 const port = 4179;
 // The same app with one virtual game given a long list of scenes (vite.longlist.config.ts), for e2e/long-list.spec.ts only.
 const longPort = 4180;
-const e2eSpecs = ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts", "pro-draft.spec.ts", "scene-focus.spec.ts", "source-fallback.junie.spec.ts"];
+const e2eSpecs = ["flow.spec.ts", "flow-ko.spec.ts", "memo-once.spec.ts", "screen.spec.ts", "text-flow.spec.ts", "pro-draft.spec.ts", "scene-focus.spec.ts", "source-fallback.junie.spec.ts", "narrow-map.junie.spec.ts"];
 
 export default defineConfig({
   testDir: "e2e",

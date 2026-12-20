@@ -66,7 +66,9 @@ export function createLocalSource(count: number, skipped: number, fetchJson: Fet
 
 /**
  * The local source when the server was started with DRAFT_PREP_DATA_DIR, otherwise the fixtures.
- * A static build (no endpoint) also lands on the fixtures.
+ * A plain static build with no endpoint, or the endpoint's own { kind: "fixture" }, quietly uses virtual games.
+ * An endpoint error, or an unreadable or missing source file in the static real-data site, uses virtual games
+ * with a fallback notice and console warning.
  */
 export async function chooseSource(fetchJson: Fetch = fetch, { staticData = STATIC_DATA }: { staticData?: boolean } = {}): Promise<GameSource> {
   // The offline demo holds its games itself and never asks a server.

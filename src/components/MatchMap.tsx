@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { MAP_URL } from "../champions/portraits";
 import { useChampionName, useI18n } from "../i18n";
-import { LABELS_FROM_WIDTH, markerBounds, markerSpacing, spreadMarkers, type Overlay } from "../logic/markers";
+import { isMarkerLabelled, markerBounds, markerSpacing, spreadMarkers, type Overlay } from "../logic/markers";
 import { formatClock, type Scene } from "../logic/scenes";
 import { roster, viewPoint, zoomView } from "../logic/sceneFocus";
 import type { GameRecord, Lane, Side } from "../model/game-record";
@@ -99,8 +99,8 @@ export function MatchMap({
   // Portraits stay where their labels, the key, the clock and the notes along the edges leave room for them.
   const mapWidth = room?.width || DEFAULT_MAP_WIDTH;
   const placed = spreadMarkers(
-    // The name is drawn under every portrait on a map wide enough for it, and under the jungler's on any map (see app.css).
-    inView.map(({ entry, x, y }) => ({ id: entry.key, x, y, labelled: mapWidth >= LABELS_FROM_WIDTH || entry.jungler })),
+    // The name is drawn under every portrait on a wide map, and under the jungler's and highlighted player's on any map (see app.css).
+    inView.map(({ entry, x, y }) => ({ id: entry.key, x, y, labelled: isMarkerLabelled(mapWidth, entry.jungler, highlight === entry.key) })),
     undefined,
     markerBounds(mapWidth, view.zoom > 1, room ?? undefined),
     markerSpacing(mapWidth),
